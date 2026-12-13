@@ -1,8 +1,14 @@
 {
   "name": "momo-proof",
   "version": "0.1.0",
+  "description": "Zero-dependency Ghana MTN MoMo statement/SMS parser, 10-field privacy consent boundary, and Open Agentic Web demo sites.",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./parser": "./src/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "node --test",

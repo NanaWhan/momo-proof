@@ -110,6 +110,30 @@ Before hosting on two public HTTPS origins (for example, GitHub Pages and Vercel
 | `npm run build:sites` | Compiles `src/*.ts` to browser ESM `lib/` and runs upstream `build_network.mjs` on both sites |
 | `npm run check:sites` | Runs upstream `build_network.mjs --check` on both sites (fails if any generated file drifts) |
 
+## Reusing the Ghana MTN MoMo parser (community module)
+
+The parser and 10-field consent boundary in `src/` have zero runtime dependencies and run in both Node.js 22+ and browsers (`sites/momo-proof/lib/`):
+
+```ts
+import {
+  parseStatement,
+  parseSms,
+  mergeSources,
+  summarise,
+  buildSharedSummary,
+} from "./src/index.ts";
+
+const stmt = parseStatement(statementText);
+const sms = parseSms(smsText);
+const transactions = mergeSources(stmt.transactions, sms.transactions);
+const summary = summarise(transactions, {
+  from: "2026-08",
+  to: "2026-10",
+  unreadCount: stmt.unread.length + sms.unread.length,
+});
+const approved10Fields = buildSharedSummary(summary);
+```
+
 ## Notice
 
 Demo Lender is entirely fictional and does not represent any real bank, fintech, or mobile money lender. All built-in demo statements and SMS use invented names, numbers, and transaction IDs.
