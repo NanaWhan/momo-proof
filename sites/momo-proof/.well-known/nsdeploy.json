@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "momo_proof",
+      "front_man": "momo_advocate",
+      "aliases": [
+        "momo_proof",
+        "momo_advocate"
+      ],
+      "url": "momo_proof"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}

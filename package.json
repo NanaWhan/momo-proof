@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test"
+    "typecheck": "tsc --noEmit",
+    "test": "node --test",
+    "build:sites": "node scripts/build-sites.mjs",
+    "check:sites": "node scripts/build-sites.mjs --check"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",

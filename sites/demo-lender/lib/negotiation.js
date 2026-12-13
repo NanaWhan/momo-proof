@@ -1,0 +1,136 @@
+import { DEMO_LENDER_NAME, DEMO_OFFER_NOTICE, LENDER_RULE_TABLE, MIN_PRINCIPAL_GHS, PRINCIPAL_STEP_GHS, priceOffer, resolveTierAllowance, } from "./lender.js";
+export const MAX_NEGOTIATION_ROUNDS = 3;
+function tierById(id) {
+    const tier = LENDER_RULE_TABLE.find((entry) => entry.id === id);
+    if (tier === undefined) {
+        throw new Error(`Unknown tier: ${id}`);
+    }
+    return tier;
+}
+function floorToStep(amount, step) {
+    return Math.floor(amount / step) * step;
+}
+export function evaluateOfferForBorrower(offer, maxWeeklyPayment) {
+    if (!Number.isFinite(maxWeeklyPayment) || maxWeeklyPayment <= 0) {
+        throw new Error("Maximum weekly payment must be a positive finite number");
+    }
+    if (offer.weeklyPayment <= maxWeeklyPayment) {
+        return {
+            decision: "accept",
+            reason: `Weekly payment of GHS ${offer.weeklyPayment} fits within your GHS ${maxWeeklyPayment} weekly limit.`,
+        };
+    }
+    const tier = tierById(offer.tier);
+    const sortedTerms = [...offer.allowedTerms].sort((a, b) => a - b);
+    for (const term of sortedTerms) {
+        if (term <= offer.termWeeks) {
+            continue;
+        }
+        const candidate = priceOffer(tier, offer.principal, term, offer.maxPrincipal);
+        if (candidate.weeklyPayment <= maxWeeklyPayment) {
+            return {
+                decision: "counter",
+                proposal: { principal: candidate.principal, termWeeks: candidate.termWeeks },
+                expectedWeeklyPayment: candidate.weeklyPayment,
+                reason: `Extending to ${candidate.termWeeks} weeks lowers the weekly payment to GHS ${candidate.weeklyPayment}.`,
+            };
+        }
+    }
+    const longestTerm = sortedTerms[sortedTerms.length - 1];
+    for (let principal = floorToStep(offer.principal, PRINCIPAL_STEP_GHS); principal >= MIN_PRINCIPAL_GHS; principal -= PRINCIPAL_STEP_GHS) {
+        const candidate = priceOffer(tier, principal, longestTerm, offer.maxPrincipal);
+        if (candidate.weeklyPayment <= maxWeeklyPayment) {
+            return {
+                decision: "counter",
+                proposal: { principal: candidate.principal, termWeeks: candidate.termWeeks },
+                expectedWeeklyPayment: candidate.weeklyPayment,
+                reason: `Reducing principal to GHS ${candidate.principal} over ${candidate.termWeeks} weeks brings the weekly payment to GHS ${candidate.weeklyPayment}.`,
+            };
+        }
+    }
+    return {
+        decision: "walk_away",
+        reason: `Even the minimum loan of GHS ${MIN_PRINCIPAL_GHS} over ${longestTerm} weeks exceeds your GHS ${maxWeeklyPayment} weekly limit.`,
+    };
+}
+export function evaluateCounterOffer(summary, proposal, round = 1) {
+    if (!Number.isInteger(round) || round < 1) {
+        throw new Error("Negotiation round must be a positive integer");
+    }
+    if (round > MAX_NEGOTIATION_ROUNDS) {
+        return {
+            status: "declined",
+            reasons: [`Negotiation limit of ${MAX_NEGOTIATION_ROUNDS} rounds reached.`],
+        };
+    }
+    if (!Number.isFinite(proposal.principal) || proposal.principal <= 0) {
+        throw new Error("Counter proposal principal must be a positive finite number");
+    }
+    if (!Number.isInteger(proposal.termWeeks) || proposal.termWeeks <= 0) {
+        throw new Error("Counter proposal termWeeks must be a positive integer");
+    }
+    const eligibility = resolveTierAllowance(summary);
+    if (!eligibility.eligible) {
+        return { status: "declined", reasons: eligibility.reasons };
+    }
+    const { tier, maxPrincipal } = eligibility.allowance;
+    const sortedTerms = [...tier.allowedTerms].sort((a, b) => a - b);
+    const clampedPrincipal = Math.max(MIN_PRINCIPAL_GHS, Math.min(maxPrincipal, floorToStep(proposal.principal, PRINCIPAL_STEP_GHS)));
+    const nearestAllowedTerm = sortedTerms.reduce((best, term) => {
+        const bestDiff = Math.abs(best - proposal.termWeeks);
+        const currDiff = Math.abs(term - proposal.termWeeks);
+        if (currDiff < bestDiff)
+            return term;
+        if (currDiff === bestDiff && term > best)
+            return term;
+        return best;
+    }, sortedTerms[0]);
+    const principalInBounds = proposal.principal >= MIN_PRINCIPAL_GHS &&
+        proposal.principal <= maxPrincipal &&
+        proposal.principal % PRINCIPAL_STEP_GHS === 0;
+    const termInBounds = tier.allowedTerms.includes(proposal.termWeeks);
+    const offer = priceOffer(tier, clampedPrincipal, nearestAllowedTerm, maxPrincipal);
+    if (principalInBounds && termInBounds) {
+        return {
+            status: "accepted",
+            offer,
+            reason: `Counter-offer of GHS ${offer.principal} over ${offer.termWeeks} weeks is within Tier ${tier.id} rules.`,
+        };
+    }
+    const adjustments = [];
+    if (!principalInBounds) {
+        adjustments.push(`principal adjusted to GHS ${offer.principal} (Tier ${tier.id} allows GHS ${MIN_PRINCIPAL_GHS} to GHS ${maxPrincipal} in GHS ${PRINCIPAL_STEP_GHS} steps)`);
+    }
+    if (!termInBounds) {
+        adjustments.push(`term adjusted to ${offer.termWeeks} weeks (Tier ${tier.id} allows ${tier.allowedTerms.join(", ")} weeks)`);
+    }
+    return {
+        status: "countered_within_table",
+        offer,
+        reason: `Adjusted to stay within published rules: ${adjustments.join("; ")}.`,
+    };
+}
+export function issueOfferLetter(offer, borrowerAlias, issuedAt) {
+    const alias = borrowerAlias.trim();
+    if (alias === "") {
+        throw new Error("Borrower alias is required for the offer letter");
+    }
+    if (Number.isNaN(Date.parse(issuedAt))) {
+        throw new Error(`Invalid issuedAt timestamp: ${issuedAt}`);
+    }
+    return {
+        status: "DEMO_OFFER_ONLY",
+        lenderName: DEMO_LENDER_NAME,
+        borrowerAlias: alias,
+        issuedAt,
+        currency: offer.currency,
+        tier: offer.tier,
+        principal: offer.principal,
+        termWeeks: offer.termWeeks,
+        feeRatePercent: offer.feeRatePercent,
+        totalFee: offer.totalFee,
+        totalRepayable: offer.totalRepayable,
+        weeklyPayment: offer.weeklyPayment,
+        disclaimer: DEMO_OFFER_NOTICE,
+    };
+}

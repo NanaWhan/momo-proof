@@ -1,0 +1,82 @@
+{
+  "brand": "MoMo Proof Assistant",
+  "networks": [
+    {
+      "name": "momo_proof",
+      "front_man": "momo_advocate",
+      "hocon": "./momo_proof.network.json",
+      "description": "Turn your local MTN MoMo statement and SMS into a cash-flow summary, share only approved aggregate numbers with Demo Lender (Fictional), and check loan offers against your weekly limit.",
+      "tags": [
+        "agentified-website",
+        "privacy",
+        "ghana-momo"
+      ],
+      "sample_queries": [
+        "Summarise my cash flow and tell me if any lines could not be read.",
+        "Ask Demo Lender (Fictional) for a loan offer using only my approved cash-flow summary.",
+        "Compare this offer against my weekly limit of GHS 200 and suggest a counter-offer if needed.",
+        "Can you verify my statement directly with MTN or send money to my wallet?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "http://localhost:8081"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only Demo Lender (Fictional) after the visitor approves the consent card, plus page-local actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "momo_proof",
+    "front_man": "momo_advocate",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0f766e"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "momo_proof",
+        "front_man": "momo_advocate",
+        "aliases": [
+          "momo_proof",
+          "momo_advocate"
+        ],
+        "url": "momo_proof"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_proof_state",
+      "get_approved_summary",
+      "evaluate_borrower_offer",
+      "accept_offer"
+    ]
+  }
+}

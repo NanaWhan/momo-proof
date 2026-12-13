@@ -1,0 +1,82 @@
+{
+  "brand": "Demo Lender (Fictional) Assistant",
+  "networks": [
+    {
+      "name": "demo_lender",
+      "front_man": "lender_underwriter",
+      "hocon": "./demo_lender.network.json",
+      "description": "Fictional demo micro-lender that quotes deterministic GHS loan offers from a published rule table using only an approved cash-flow summary from MoMo Proof.",
+      "tags": [
+        "agentified-website",
+        "fictional-demo",
+        "rule-table"
+      ],
+      "sample_queries": [
+        "What are your published lending tiers, fee rates and minimum eligibility rules?",
+        "Ask MoMo Proof for my approved cash-flow summary and calculate an initial loan offer.",
+        "Can we adjust my offer to 12 weeks so the weekly payment is lower?",
+        "Can you transfer real GHS to my MTN MoMo wallet right now?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "http://127.0.0.1:8080"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only MoMo Proof after the visitor approves the consent card, plus deterministic rule-table actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "demo_lender",
+    "front_man": "lender_underwriter",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#334155"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "demo_lender",
+        "front_man": "lender_underwriter",
+        "aliases": [
+          "demo_lender",
+          "lender_underwriter"
+        ],
+        "url": "demo_lender"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_lender_rules",
+      "calculate_loan_offer",
+      "evaluate_counter_offer",
+      "issue_offer_letter"
+    ]
+  }
+}

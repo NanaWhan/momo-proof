@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "demo_lender",
+      "front_man": "lender_underwriter",
+      "aliases": [
+        "demo_lender",
+        "lender_underwriter"
+      ],
+      "url": "demo_lender"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
