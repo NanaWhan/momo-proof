@@ -142,6 +142,31 @@ describe("UI helpers, local PDF reader and confirmation dialogs", () => {
       },
     });
     assert.match(lenderBlank.refusal ?? "", /Borrower alias is required/);
+
+    const staleMathOffer = { ...sampleOffer, totalRepayable: 2160 };
+    const momoMismatch = MomoAssistant.dialogContent({
+      action: "accept_offer",
+      origin: "http://127.0.0.1:8080",
+      effect: "irreversible",
+      arguments: {
+        offer: staleMathOffer,
+        borrowerAlias: "Sample Trader",
+        expectedVersion: momoVersion,
+      },
+    });
+    assert.match(momoMismatch.refusal ?? "", /Offer math mismatch/);
+
+    const lenderMismatch = LenderAssistant.dialogContent({
+      action: "issue_offer_letter",
+      origin: "http://localhost:8081",
+      effect: "irreversible",
+      arguments: {
+        offer: staleMathOffer,
+        borrowerAlias: "Sample Trader",
+        expectedVersion: lenderVersion,
+      },
+    });
+    assert.match(lenderMismatch.refusal ?? "", /Offer math mismatch/);
   });
 
   it("keeps both HTML pages free of external third-party scripts and includes all runtime mount slots", async () => {

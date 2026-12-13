@@ -139,6 +139,25 @@ export function createLenderStore() {
       if (!offer || typeof offer.principal !== "number" || typeof offer.termWeeks !== "number") {
         return { ok: false, reason: "A valid Demo Lender offer is required." };
       }
+      if (
+        typeof offer.totalFee !== "number" ||
+        typeof offer.totalRepayable !== "number" ||
+        typeof offer.weeklyPayment !== "number" ||
+        offer.termWeeks <= 0
+      ) {
+        return { ok: false, reason: "Offer must include numeric totalFee, totalRepayable and weeklyPayment." };
+      }
+      const expectedTotal = Math.round((offer.principal + offer.totalFee) * 100) / 100;
+      const expectedWeekly = Math.ceil(Math.round(expectedTotal * 100) / offer.termWeeks) / 100;
+      if (
+        Math.abs(offer.totalRepayable - expectedTotal) > 0.001 ||
+        Math.abs(offer.weeklyPayment - expectedWeekly) > 0.001
+      ) {
+        return {
+          ok: false,
+          reason: `Offer math mismatch: expected totalRepayable GHS ${expectedTotal.toFixed(2)} and weeklyPayment GHS ${expectedWeekly.toFixed(2)} for principal GHS ${offer.principal} + fee GHS ${offer.totalFee} over ${offer.termWeeks} weeks.`,
+        };
+      }
       return { ok: true, offer, borrowerAlias: String(borrowerAlias).trim() };
     },
 
