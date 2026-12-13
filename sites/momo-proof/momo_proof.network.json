@@ -16,7 +16,7 @@
     "version": 1
   },
   "link_labels": {
-    "http://localhost:8081/demo_lender": "Demo Lender (Fictional)"
+    "https://demo-lender-oaw.vercel.app/demo_lender": "Demo Lender (Fictional)"
   },
   "commondefs": {
     "replacement_strings": {
@@ -48,7 +48,7 @@
       "tools": [
         "statement_reader",
         "cashflow_summariser",
-        "http://localhost:8081/demo_lender"
+        "https://demo-lender-oaw.vercel.app/demo_lender"
       ]
     },
     {

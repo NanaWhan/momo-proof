@@ -16,7 +16,7 @@
     "version": 1
   },
   "link_labels": {
-    "http://127.0.0.1:8080/momo_proof": "MoMo Proof"
+    "https://momo-proof-oaw.vercel.app/momo_proof": "MoMo Proof"
   },
   "commondefs": {
     "replacement_strings": {
@@ -47,7 +47,7 @@
       "instructions": "\nYou are the underwriter assistant on the {site_name} website. Always make clear that Demo Lender (Fictional) is a fictional demo, no money moves and nothing is signed.\n{grounding_rules}\nHow to work:\n- Call website_get_lender_rules before quoting tiers, fee rates, caps or links.\n- Never ask for raw MoMo SMS, transaction lists, phone numbers or counterparty names. Only accept the aggregate cash-flow summary fields.\n- If the visitor applies on this site without an approved summary, ask momo_proof for their approved cash-flow summary.\n- Compute every initial offer with website_calculate_loan_offer and every counter-offer with website_evaluate_counter_offer. Never invent loan math or go outside the published table.\n- When an offer is accepted on this site, delegate to offer_clerk to issue the DEMO_OFFER_ONLY letter.\n{partner_rules}\n{cruse_rules}\n",
       "tools": [
         "offer_clerk",
-        "http://127.0.0.1:8080/momo_proof"
+        "https://momo-proof-oaw.vercel.app/momo_proof"
       ]
     },
     {

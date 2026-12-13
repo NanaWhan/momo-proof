@@ -5,7 +5,7 @@ import {
   runInitialOfferCalculation,
 } from "../state.js";
 
-export const CALLERS = ["http://127.0.0.1:8080"];
+export const CALLERS = ["https://momo-proof-oaw.vercel.app"];
 
 export function registerActions(actions) {
   actions.register({

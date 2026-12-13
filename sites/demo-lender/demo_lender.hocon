@@ -20,7 +20,7 @@
     },
 
     "link_labels": {
-        "http://127.0.0.1:8080/momo_proof": "MoMo Proof"
+        "https://momo-proof-oaw.vercel.app/momo_proof": "MoMo Proof"
     },
 
     "commondefs": {
@@ -93,7 +93,7 @@ How to work:
 """,
             "tools": [
                 "offer_clerk",
-                "http://127.0.0.1:8080/momo_proof"
+                "https://momo-proof-oaw.vercel.app/momo_proof"
             ]
         },
         {

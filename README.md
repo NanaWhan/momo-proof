@@ -4,6 +4,13 @@ License: Apache-2.0 (see [LICENSE](./LICENSE)).
 
 Open Agentic Web Challenge entry: **"Prove your income without showing your messages."**
 
+## Live demo (two separate HTTPS origins)
+
+- **MoMo Proof (borrower site)**: https://momo-proof-oaw.vercel.app/ (agent network: `https://momo-proof-oaw.vercel.app/momo_proof`)
+- **Demo Lender (Fictional, peer site)**: https://demo-lender-oaw.vercel.app/ (agent network: `https://demo-lender-oaw.vercel.app/demo_lender`)
+
+Both sites pass the upstream `build_network.mjs --check` and cross-origin `check_partner.mjs` checks in both directions, with `Access-Control-Allow-Origin: *` on public agent files and `Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'` on `runtime/sandbox-worker.js`.
+
 ## What it does and who it is for
 
 Millions of people in Ghana earn and spend through MTN Mobile Money (MoMo) and have no payslip or formal credit file. To apply for a small working-capital loan, they either hand a lender months of private SMS messages or get turned away.
@@ -79,9 +86,12 @@ Each site ships an unchanged copy of the Open Agentic Web browser runtime (`runt
 
 Before hosting on two public HTTPS origins (for example, GitHub Pages and Vercel):
 
-1. Update partner network URLs and origins in:
-   - `sites/momo-proof/momo_proof.hocon`, `agent-manifest.json`, `state.js`, `index.html`, `bridge/bridge-actions.js`
-   - `sites/demo-lender/demo_lender.hocon`, `agent-manifest.json`, `state.js`, `index.html`, `bridge/bridge-actions.js`
+1. Switch origins using the included helper (for local testing or new custom domains):
+
+   ```bash
+   node scripts/set-origins.mjs --momo https://momo-proof-oaw.vercel.app --lender https://demo-lender-oaw.vercel.app
+   ```
+
 2. Rebuild and check all generated network and discovery files:
 
    ```bash

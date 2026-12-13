@@ -14,7 +14,7 @@ import {
   issueOfferLetter,
 } from "./lib/negotiation.js";
 
-export const MOMO_PROOF_URL = "http://127.0.0.1:8080/";
+export const MOMO_PROOF_URL = "https://momo-proof-oaw.vercel.app/";
 
 export function getPublishedRules() {
   return {

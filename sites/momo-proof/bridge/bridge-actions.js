@@ -1,7 +1,7 @@
 import { validateSharedSummary } from "../lib/consent.js";
 import { APPROVED_SUMMARY_STORAGE_KEY } from "../state.js";
 
-export const CALLERS = ["http://localhost:8081"];
+export const CALLERS = ["https://demo-lender-oaw.vercel.app"];
 
 export function readApprovedSummaryFromStorage(storage = globalThis.localStorage) {
   if (!storage) {

@@ -6,7 +6,7 @@ import { parseStatement } from "./lib/statement.js";
 import { summarise } from "./lib/summary.js";
 
 export const APPROVED_SUMMARY_STORAGE_KEY = "momo-proof-approved-summary-v1";
-export const DEMO_LENDER_URL = "http://localhost:8081/";
+export const DEMO_LENDER_URL = "https://demo-lender-oaw.vercel.app/";
 export const HONEST_LIMIT_NOTICE =
   "Self-reported and unverified: Demo Lender cannot cryptographically verify that uploaded statements or SMS are genuine. A real system requires a signed provider statement or open data-sharing API.";
 

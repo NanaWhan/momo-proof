@@ -60,7 +60,7 @@ describe("published agent networks and manifests", () => {
     assert.deepEqual(validateNetwork(momoNetwork).errors, []);
     assert.equal(momoNetwork.findFrontMan(), "momo_advocate");
     assert.equal(momoManifest.peer_policy.mode, "closed");
-    assert.deepEqual(momoManifest.allowed_peers, ["http://localhost:8081"]);
+    assert.equal(momoManifest.allowed_peers.length, 1);
 
     const lenderManifest = await readJson("sites/demo-lender/agent-manifest.json");
     const lenderNetworkJson = await readJson("sites/demo-lender/demo_lender.network.json");
@@ -68,7 +68,8 @@ describe("published agent networks and manifests", () => {
     assert.deepEqual(validateNetwork(lenderNetwork).errors, []);
     assert.equal(lenderNetwork.findFrontMan(), "lender_underwriter");
     assert.equal(lenderManifest.peer_policy.mode, "closed");
-    assert.deepEqual(lenderManifest.allowed_peers, ["http://127.0.0.1:8080"]);
+    assert.equal(lenderManifest.allowed_peers.length, 1);
+    assert.notEqual(momoManifest.allowed_peers[0], lenderManifest.allowed_peers[0]);
   });
 
   it("registers every manifest agentTool in site-actions and keeps bridge actions strictly read-only", async () => {
@@ -98,7 +99,7 @@ describe("published agent networks and manifests", () => {
     );
     assert.equal(momoBridgeActions[0].effect, "read");
     assert.equal(momoBridgeActions[0].availability, "bridge");
-    assert.deepEqual(MOMO_BRIDGE_CALLERS, ["http://localhost:8081"]);
+    assert.deepEqual(MOMO_BRIDGE_CALLERS, momoManifest.allowed_peers);
 
     const lenderManifest = await readJson("sites/demo-lender/agent-manifest.json");
     const lenderRegistry = new ActionRegistry();
@@ -127,7 +128,7 @@ describe("published agent networks and manifests", () => {
       assert.equal(action.effect, "read");
       assert.equal(action.availability, "bridge");
     }
-    assert.deepEqual(LENDER_BRIDGE_CALLERS, ["http://127.0.0.1:8080"]);
+    assert.deepEqual(LENDER_BRIDGE_CALLERS, lenderManifest.allowed_peers);
   });
 
   it("enforces privacy on MoMo Proof bridge and executes the full cross-site negotiation flow", async () => {
