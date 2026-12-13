@@ -1,0 +1,48 @@
+export const DEMO_STATEMENT_TEXT = [
+  "MTN MobileMoney Statement",
+  "4 Aug 2026 09:15 MOMO USER +233 24 00 00 00 1",
+  "AMA",
+  "BOATENG",
+  "+1,450.00 90000002001 GHS 0.00 GHS 0.00 GHS 1,520.00 market sales",
+  "14 Aug 2026 14:20 MOMO USER +233 24 00 00 00 2",
+  "KOFI",
+  "MENSAH",
+  "+1,300.00 90000002002 GHS 0.00 GHS 0.00 GHS 2,820.00 tailoring invoice",
+  "21 Aug 2026 16:05 CASH OUT +233 55 00 00 00 3",
+  "SAMPLE AGENT VENTURES",
+  "-900.00 90000002003 GHS 9.00 GHS 0.00 GHS 1,911.00 -",
+  "3 Sep 2026 10:12 MOMO USER +233 24 00 00 00 4",
+  "AKOSUA",
+  "OFORI",
+  "+1,600.00 90000002004 GHS 0.00 GHS 0.00 GHS 3,511.00 wholesale order",
+  "19 Sep 2026 11:45 MOMO USER +233 24 00 00 00 5",
+  "YAW",
+  "ASARE",
+  "+1,250.00 90000002005 GHS 0.00 GHS 0.00 GHS 4,761.00 dress fittings",
+  "25 Sep 2026 17:30 DEBIT +233 54 00 00 00 6",
+  "ACCRA FABRIC SUPPLY",
+  "-1,400.00 90000002006 GHS 0.00 GHS 0.00 GHS 3,361.00 fabric stock",
+  "6 Oct 2026 08:40 MOMO USER +233 24 00 00 00 7",
+  "EFUA",
+  "ADJEI",
+  "+1,500.00 90000002007 GHS 0.00 GHS 0.00 GHS 4,861.00 wedding order",
+  "18 Oct 2026 13:10 MOMO USER +233 24 00 00 00 8",
+  "KWAME",
+  "DARKO",
+  "+1,400.00 90000002008 GHS 0.00 GHS 0.00 GHS 6,261.00 uniforms",
+  "22 Oct 2026 19:05 AIRTIME",
+  "MTNONLINEAIRTIMEVENDOR",
+  "-10.00 90000002009 GHS 0.00 GHS 0.00 GHS 6,251.00 -",
+].join("\n");
+
+export const DEMO_SMS_TEXT = [
+  "You have used 10.00 GHS on FRI:100000001/MM with access fee 0.50 GHS on 2026-10-22 19:05:10 from MoMo Boost. Your available overdraft balance is 40.00 GHS. Financial transaction id: 90000002009",
+  "Your payment of GHS 10.00 to MTN AIRTIME has been completed at 2026-10-22 19:05:10. Your new balance: GHS 6,251.00. Fee was GHS 0.00 Tax was GHS -. Reference: -. Financial Transaction Id: 90000002009. External Transaction Id: 90000002009.",
+  "Promo: Enjoy 200% bonus data when you dial *170# today.",
+].join("\n");
+
+export const DEMO_PERIOD = {
+  from: "2026-08",
+  to: "2026-10",
+  maxWeeklyPayment: 200,
+};

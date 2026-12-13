@@ -42,10 +42,23 @@ export function createProofStore() {
   let summary = null;
   let approvedSummary = readApprovedFromStorage();
   let maxWeeklyPayment = null;
+  let activeOffer = null;
   let acceptedOffer = null;
   let version = 0;
+  const listeners = new Set();
+
+  function notify() {
+    for (const listener of listeners) {
+      listener();
+    }
+  }
 
   return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
     loadSources({ statementText = "", smsText = "", from, to }) {
       const stmt = parseStatement(statementText);
       const sms = parseSms(smsText);
@@ -58,8 +71,10 @@ export function createProofStore() {
       });
       approvedSummary = null;
       writeApprovedToStorage(null);
+      activeOffer = null;
       acceptedOffer = null;
       version += 1;
+      notify();
       return this.getState();
     },
 
@@ -73,6 +88,7 @@ export function createProofStore() {
       approvedSummary = buildSharedSummary(summary);
       writeApprovedToStorage(approvedSummary);
       version += 1;
+      notify();
       return { ok: true, approvedSummary, version };
     },
 
@@ -80,6 +96,7 @@ export function createProofStore() {
       approvedSummary = null;
       writeApprovedToStorage(null);
       version += 1;
+      notify();
       return { ok: true, version };
     },
 
@@ -89,6 +106,7 @@ export function createProofStore() {
       }
       maxWeeklyPayment = Math.round(amount * 100) / 100;
       version += 1;
+      notify();
       return { ok: true, maxWeeklyPayment, version };
     },
 
@@ -116,21 +134,38 @@ export function createProofStore() {
         };
       }
       try {
+        const evaluation = evaluateOfferForBorrower(offer, limit);
+        activeOffer = offer;
+        notify();
         return {
           ok: true,
-          evaluation: evaluateOfferForBorrower(offer, limit),
+          evaluation,
         };
       } catch (error) {
         return { ok: false, reason: error.message };
       }
     },
 
-    acceptOffer({ offer, borrowerAlias, expectedVersion, issuedAt }) {
+    checkAcceptOffer({ offer, borrowerAlias, expectedVersion }) {
       if (expectedVersion !== version) {
         return {
           ok: false,
           reason: `Stale state version ${expectedVersion}; current version is ${version}. Read website_get_proof_state again.`,
         };
+      }
+      if (!borrowerAlias || !String(borrowerAlias).trim()) {
+        return { ok: false, reason: "Borrower alias is required for the offer letter." };
+      }
+      if (!offer || typeof offer.principal !== "number" || typeof offer.termWeeks !== "number") {
+        return { ok: false, reason: "A valid Demo Lender offer is required." };
+      }
+      return { ok: true, offer, borrowerAlias: String(borrowerAlias).trim() };
+    },
+
+    acceptOffer({ offer, borrowerAlias, expectedVersion, issuedAt }) {
+      const check = this.checkAcceptOffer({ offer, borrowerAlias, expectedVersion });
+      if (!check.ok) {
+        return check;
       }
       try {
         const letter = issueOfferLetter(
@@ -138,12 +173,22 @@ export function createProofStore() {
           borrowerAlias,
           issuedAt ?? new Date().toISOString(),
         );
+        activeOffer = offer;
         acceptedOffer = letter;
         version += 1;
+        notify();
         return { ok: true, offerLetter: letter, version };
       } catch (error) {
         return { ok: false, reason: error.message };
       }
+    },
+
+    getLocalView() {
+      return {
+        transactions: transactions.map((tx) => ({ ...tx })),
+        unread: unread.map((item) => ({ ...item })),
+        activeOffer,
+      };
     },
 
     getState() {
@@ -156,6 +201,7 @@ export function createProofStore() {
         summary,
         approvedSummary,
         maxWeeklyPayment,
+        activeOffer,
         acceptedOffer,
         partnerLinks: {
           demoLender: DEMO_LENDER_URL,

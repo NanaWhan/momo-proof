@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Demo Lender (Fictional): rule-based fictional micro-lender for the Open Agentic Web Challenge. Quotes deterministic GHS offers using only an approved summary from MoMo Proof.">
+    <title>Demo Lender (Fictional) - Rule-Table Micro-Loan Demo</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <div class="fictional-banner" role="note">
+      FICTIONAL DEMO LENDER - Not a real financial institution. No money moves, no repayments are taken, and nothing is signed.
+    </div>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#">Demo Lender <span>(Fictional)</span></a>
+        <nav aria-label="Primary">
+          <a href="#rules">Published rules</a>
+          <a href="#apply">Apply</a>
+          <a href="#offer">Offer and letter</a>
+          <a href="#assistant">Assistant</a>
+          <a href="http://127.0.0.1:8080/" target="_blank" rel="noopener">MoMo Proof</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero" aria-labelledby="hero-title">
+        <p class="eyebrow">Peer site - Fictional Open Agentic Web demo</p>
+        <h1 id="hero-title">Rule-based demo offers without reading your raw MoMo SMS.</h1>
+        <p class="lead">
+          Demo Lender (Fictional) computes deterministic GHS loan quotes strictly from the published table below using only an aggregate summary approved on MoMo Proof.
+        </p>
+        <div class="row-actions">
+          <button id="apply-with-momo" type="button" class="btn-primary">Apply with MoMo Proof (via Assistant)</button>
+          <a class="btn-link" href="http://127.0.0.1:8080/" target="_blank" rel="noopener">Open MoMo Proof to approve summary</a>
+        </div>
+        <p id="apply-status" class="status-line" role="status"></p>
+      </section>
+
+      <section class="card" id="rules" aria-labelledby="rules-heading">
+        <div class="card-head">
+          <h2 id="rules-heading">Published fictional lending rule table</h2>
+          <span class="badge badge-warn">Fictional demo only</span>
+        </div>
+        <p class="muted">
+          Minimum eligibility: at least 3 months of history, income in at least 67% of months, at most half of months ending negative, and average monthly inflow of at least GHS 500. Counter-offers are capped at 3 rounds and clamped inside the assigned tier.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tier</th>
+                <th class="num">Min avg inflow</th>
+                <th class="num">Min positive ratio</th>
+                <th class="num">Max Boost uses</th>
+                <th>Principal cap</th>
+                <th>Allowed terms</th>
+                <th class="num">Fee rate</th>
+              </tr>
+            </thead>
+            <tbody id="rules-body"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div id="apply" class="two-col">
+        <section class="card" aria-labelledby="manual-heading">
+          <h2 id="manual-heading">Direct rule-table calculator (works without an AI key)</h2>
+          <p class="muted">
+            Paste an approved aggregate summary JSON from MoMo Proof to test the exact deterministic underwriting rules directly. Extra or raw fields are rejected.
+          </p>
+          <form id="manual-quote-form" class="stack">
+            <label for="summary-json">Approved SharedProofSummary JSON</label>
+            <textarea id="summary-json" rows="7" placeholder='{"periodFrom":"2026-08","periodTo":"2026-10","monthCount":3,...}'></textarea>
+            <label for="requested-amount">Requested principal in GHS (optional, multiples of 50)</label>
+            <input id="requested-amount" type="number" min="100" max="5000" step="50" placeholder="Leave blank for tier maximum">
+            <button type="submit" class="btn-primary">Calculate initial offer</button>
+          </form>
+
+          <h3>Counter-offer test (bounded by table)</h3>
+          <form id="counter-form" class="field-grid">
+            <div>
+              <label for="counter-principal">Principal (GHS)</label>
+              <input id="counter-principal" type="number" min="100" max="5000" step="50" value="1500" required>
+            </div>
+            <div>
+              <label for="counter-term">Term (weeks)</label>
+              <input id="counter-term" type="number" min="4" max="16" step="4" value="12" required>
+            </div>
+            <div>
+              <label for="counter-round">Round (1-3)</label>
+              <input id="counter-round" type="number" min="1" max="4" value="1" required>
+            </div>
+            <div class="align-end">
+              <button type="submit" class="btn-secondary">Evaluate counter</button>
+            </div>
+          </form>
+
+          <h3>Issue DEMO_OFFER_ONLY letter</h3>
+          <form id="letter-form" class="row-actions">
+            <input id="borrower-alias" type="text" maxlength="80" placeholder="Borrower alias (e.g. Sample Trader)" required>
+            <button type="submit" class="btn-secondary">Issue demo letter</button>
+          </form>
+          <p id="quote-status" class="status-line" role="status"></p>
+        </section>
+
+        <section class="card" id="offer" aria-labelledby="offer-heading">
+          <h2 id="offer-heading">Active quote and DEMO_OFFER_ONLY letter</h2>
+          <div id="lender-offer-view" class="panel-box"></div>
+          <h3>Offer letter</h3>
+          <div id="lender-letter-view" class="panel-box"></div>
+        </section>
+      </div>
+
+      <section class="card assistant-card" id="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Demo Lender (Fictional) Assistant (BYOK)</h2>
+        <p class="muted">
+          Add your own AI provider key below. When you apply here, the assistant asks MoMo Proof for your approved aggregate summary only after you approve the browser consent card.
+        </p>
+        <p id="assistant-status" class="status-line" role="status">Connecting assistant...</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-tools">
+            <div data-ns-slot="agents"></div>
+            <details class="assistant-settings" open>
+              <summary>AI model settings (BYOK)</summary>
+              <div data-ns-slot="settings"></div>
+            </details>
+          </div>
+          <div data-ns-slot="chat"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        Demo Lender (Fictional) - Open Agentic Web Challenge demo (Apache-2.0). Fictional quotes only; cash-flow summaries are self-reported and unverified.
+      </div>
+    </footer>
+  </body>
+</html>

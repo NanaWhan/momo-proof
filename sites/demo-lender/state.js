@@ -67,16 +67,32 @@ export function runCounterOfferEvaluation(summaryInput, proposal, round = 1) {
 export function createLenderStore() {
   let latestSummary = null;
   let latestOffer = null;
+  let latestDecision = null;
+  let latestCounter = null;
   let latestLetter = null;
   let version = 0;
+  const listeners = new Set();
+
+  function notify() {
+    for (const listener of listeners) {
+      listener();
+    }
+  }
 
   return {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+
     getState() {
       return {
         version,
         rules: getPublishedRules(),
         latestSummary,
         latestOffer,
+        latestDecision,
+        latestCounter,
         latestLetter,
       };
     },
@@ -87,8 +103,11 @@ export function createLenderStore() {
         return result;
       }
       latestSummary = validateSharedSummary(summaryInput);
+      latestDecision = result.decision;
       latestOffer = result.decision.approved ? result.decision.offer : null;
+      latestCounter = null;
       version += 1;
+      notify();
       return { ok: true, decision: result.decision, version };
     },
 
@@ -98,19 +117,35 @@ export function createLenderStore() {
         return result;
       }
       latestSummary = validateSharedSummary(summaryInput);
+      latestCounter = result.response;
       if (result.response.status !== "declined") {
         latestOffer = result.response.offer;
       }
       version += 1;
+      notify();
       return { ok: true, response: result.response, version };
     },
 
-    issueLetter({ offer, borrowerAlias, expectedVersion, issuedAt }) {
+    checkIssueLetter({ offer, borrowerAlias, expectedVersion }) {
       if (expectedVersion !== version) {
         return {
           ok: false,
           reason: `Stale state version ${expectedVersion}; current version is ${version}. Read website_get_lender_rules again.`,
         };
+      }
+      if (!borrowerAlias || !String(borrowerAlias).trim()) {
+        return { ok: false, reason: "Borrower alias is required for the offer letter." };
+      }
+      if (!offer || typeof offer.principal !== "number" || typeof offer.termWeeks !== "number") {
+        return { ok: false, reason: "A valid Demo Lender offer is required." };
+      }
+      return { ok: true, offer, borrowerAlias: String(borrowerAlias).trim() };
+    },
+
+    issueLetter({ offer, borrowerAlias, expectedVersion, issuedAt }) {
+      const check = this.checkIssueLetter({ offer, borrowerAlias, expectedVersion });
+      if (!check.ok) {
+        return check;
       }
       try {
         const letter = issueOfferLetter(
@@ -118,8 +153,10 @@ export function createLenderStore() {
           borrowerAlias,
           issuedAt ?? new Date().toISOString(),
         );
+        latestOffer = offer;
         latestLetter = letter;
         version += 1;
+        notify();
         return { ok: true, offerLetter: letter, version };
       } catch (error) {
         return { ok: false, reason: error.message };

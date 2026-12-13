@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="MoMo Proof: turn your local MTN MoMo statement and SMS into an aggregate cash-flow summary without sending raw messages across origins.">
+    <title>MoMo Proof - Private Local Cash-Flow Summary</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script type="module" src="app.js"></script>
+    <script type="module" src="site.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand" href="#">MoMo <span>Proof</span></a>
+        <nav aria-label="Primary">
+          <a href="#workspace">Local data</a>
+          <a href="#consent">Consent card</a>
+          <a href="#offer">Offer view</a>
+          <a href="#assistant">Assistant</a>
+          <a href="http://localhost:8081/" target="_blank" rel="noopener">Demo Lender (Fictional)</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <section class="hero" aria-labelledby="hero-title">
+        <p class="eyebrow">Borrower site - Local-first Open Agentic Web demo</p>
+        <h1 id="hero-title">Prove your mobile money cash flow without handing over your messages.</h1>
+        <p class="lead">
+          Parse your MTN MoMo statement PDF and Boost SMS inside this browser tab. Review the exact aggregate numbers before approving them for Demo Lender (Fictional).
+        </p>
+        <p class="notice-bar">
+          <strong>Honest limit:</strong> Cash-flow summaries are self-reported and unverified. A lender cannot cryptographically prove uploaded statements or SMS are genuine without a signed provider statement or open data-sharing API. No money moves and nothing is signed.
+        </p>
+      </section>
+
+      <div id="workspace" class="two-col">
+        <section class="card" aria-labelledby="input-heading">
+          <div class="card-head">
+            <h2 id="input-heading">1. Private local input</h2>
+            <span class="badge badge-private">Stays in this tab</span>
+          </div>
+          <p class="muted">
+            Raw statements, SMS lines, phone numbers and counterparty names are parsed locally in JavaScript and never sent over the network.
+          </p>
+
+          <form id="parse-form" class="stack">
+            <div class="row-actions">
+              <button id="load-demo" type="button" class="btn-secondary">Load synthetic Ghana MoMo sample</button>
+              <label class="file-label" for="statement-file">Upload local PDF or TXT</label>
+              <input id="statement-file" type="file" accept=".pdf,.txt">
+            </div>
+            <p id="file-status" class="status-line" role="status"></p>
+
+            <label for="statement-text">MTN MoMo statement text</label>
+            <textarea id="statement-text" rows="6" placeholder="Paste MTN MoMo statement rows or upload a PDF above..."></textarea>
+
+            <label for="sms-text">Optional MoMo SMS lines (needed for MoMo Boost overdraft tracking)</label>
+            <textarea id="sms-text" rows="4" placeholder="Paste MoMo Boost or transaction SMS lines..."></textarea>
+
+            <div class="field-grid">
+              <div>
+                <label for="period-from">From month (YYYY-MM)</label>
+                <input id="period-from" value="2026-08" required>
+              </div>
+              <div>
+                <label for="period-to">To month (YYYY-MM)</label>
+                <input id="period-to" value="2026-10" required>
+              </div>
+              <div>
+                <label for="weekly-limit">Max weekly repayment (GHS)</label>
+                <input id="weekly-limit" type="number" min="1" step="1" value="200" required>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-primary">Parse and summarise locally</button>
+            <p id="parse-status" class="status-line" role="status"></p>
+          </form>
+        </section>
+
+        <section class="card" id="consent" aria-labelledby="consent-heading">
+          <div class="card-head">
+            <h2 id="consent-heading">2. Summary and consent card</h2>
+            <span id="consent-badge" class="badge badge-private">Not shared yet</span>
+          </div>
+          <div id="summary-metrics" class="metric-grid"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Month</th>
+                  <th class="num">Inflow</th>
+                  <th class="num">Outflow</th>
+                  <th class="num">Fees</th>
+                  <th class="num">Boost</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="monthly-body"></tbody>
+            </table>
+          </div>
+
+          <h3>Exact JSON allowed to leave this site</h3>
+          <pre id="consent-preview" class="code-box"></pre>
+          <div class="row-actions">
+            <button id="approve-summary" type="button" class="btn-primary" disabled>Approve summary for Demo Lender</button>
+            <button id="revoke-summary" type="button" class="btn-secondary" disabled>Revoke approval</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="card" aria-labelledby="tx-heading">
+        <div class="card-head">
+          <h2 id="tx-heading">Parsed local transactions</h2>
+          <span class="badge badge-private">Never shared</span>
+        </div>
+        <p id="tx-empty" class="muted">No transactions parsed yet.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Kind</th>
+                <th>Counterparty</th>
+                <th class="num">Amount</th>
+                <th class="num">Fee</th>
+                <th class="num">Boost fee</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="tx-body"></tbody>
+          </table>
+        </div>
+        <h3>Flagged unread lines (never guessed)</h3>
+        <ul id="unread-list" class="plain-list"></ul>
+      </section>
+
+      <section class="card" id="offer" aria-labelledby="offer-heading">
+        <h2 id="offer-heading">3. Demo Lender offer and letter</h2>
+        <div id="offer-view"></div>
+      </section>
+
+      <section class="card assistant-card" id="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">4. MoMo Proof Assistant (BYOK)</h2>
+        <p class="muted">
+          Bring your own AI provider key in settings below. Your key stays in this browser and goes only to your chosen model router. Before contacting Demo Lender (Fictional), the browser shows a consent card with the exact request preview.
+        </p>
+        <p id="assistant-status" class="status-line" role="status">Connecting assistant...</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-tools">
+            <div data-ns-slot="agents"></div>
+            <details class="assistant-settings" open>
+              <summary>AI model settings (BYOK)</summary>
+              <div data-ns-slot="settings"></div>
+            </details>
+          </div>
+          <div data-ns-slot="chat"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        MoMo Proof - Open Agentic Web Challenge demo (Apache-2.0). Local-first parsing; no real money moves.
+      </div>
+    </footer>
+  </body>
+</html>
