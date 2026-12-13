@@ -178,6 +178,7 @@ h3 {
 .align-end {
   display: flex;
   align-items: end;
+  grid-column: 1 / -1;
 }
 
 label {
@@ -269,6 +270,7 @@ td {
   text-align: left;
   padding: 8px 10px;
   border-bottom: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 th {
