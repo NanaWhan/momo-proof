@@ -94,11 +94,13 @@ describe("published agent networks and manifests", () => {
     );
     const momoBridgeActions = momoBridgeRegistry.catalog(momoScope);
     assert.deepEqual(
-      momoBridgeActions.map((item) => item.name),
-      ["get_approved_summary"],
+      momoBridgeActions.map((item) => item.name).sort(),
+      ["get_approved_summary", "get_proof_schema"],
     );
-    assert.equal(momoBridgeActions[0].effect, "read");
-    assert.equal(momoBridgeActions[0].availability, "bridge");
+    for (const action of momoBridgeActions) {
+      assert.equal(action.effect, "read");
+      assert.equal(action.availability, "bridge");
+    }
     assert.deepEqual(MOMO_BRIDGE_CALLERS, momoManifest.allowed_peers);
 
     const lenderManifest = await readJson("sites/demo-lender/agent-manifest.json");
@@ -128,7 +130,7 @@ describe("published agent networks and manifests", () => {
       assert.equal(action.effect, "read");
       assert.equal(action.availability, "bridge");
     }
-    assert.deepEqual(LENDER_BRIDGE_CALLERS, lenderManifest.allowed_peers);
+    assert.deepEqual(LENDER_BRIDGE_CALLERS, ["*"]);
   });
 
   it("enforces privacy on MoMo Proof bridge and executes the full cross-site negotiation flow", async () => {

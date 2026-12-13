@@ -2,6 +2,26 @@ import { validateSharedSummary } from "../lib/consent.js";
 import { APPROVED_SUMMARY_STORAGE_KEY } from "../state.js";
 
 export const CALLERS = ["https://demo-lender-oaw.vercel.app"];
+export const PUBLIC_CALLERS = ["*"];
+
+export const PUBLIC_PROOF_SCHEMA = {
+  site: "MoMo Proof",
+  currency: "GHS",
+  privacyModel: "Browser-local parsing only. Raw SMS, phone numbers, counterparties and transaction rows never leave the visitor's browser.",
+  sharedFields: [
+    "periodFrom",
+    "periodTo",
+    "monthCount",
+    "averageMonthlyInflow",
+    "monthsPositive",
+    "monthsWithIncome",
+    "monthsEndedNegative",
+    "boostUsesTotal",
+    "unreadCount",
+    "unverifiedSelfReported",
+  ],
+  partnerOrigin: "https://demo-lender-oaw.vercel.app",
+};
 
 export function readApprovedSummaryFromStorage(storage = globalThis.localStorage) {
   if (!storage) {
@@ -33,6 +53,23 @@ export function readApprovedSummaryFromStorage(storage = globalThis.localStorage
 }
 
 export function registerActions(actions, storage = globalThis.localStorage) {
+  actions.register({
+    name: "get_proof_schema",
+    description:
+      "Read MoMo Proof's public 10-field aggregate summary schema and browser-local privacy guarantees. Returns no personal or financial data.",
+    effect: "read",
+    availability: "bridge",
+    callerOrigins: PUBLIC_CALLERS,
+    inputSchema: {
+      type: "object",
+      properties: {},
+      additionalProperties: false,
+    },
+    execute() {
+      return PUBLIC_PROOF_SCHEMA;
+    },
+  });
+
   actions.register({
     name: "get_approved_summary",
     description:
