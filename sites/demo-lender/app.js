@@ -1,5 +1,18 @@
 import { getPublishedRules, lenderStore } from "./state.js";
 
+const SAMPLE_APPROVED_SUMMARY = {
+  periodFrom: "2026-08",
+  periodTo: "2026-10",
+  monthCount: 3,
+  averageMonthlyInflow: 2833.33,
+  monthsPositive: 3,
+  monthsWithIncome: 3,
+  monthsEndedNegative: 0,
+  boostUsesTotal: 1,
+  unreadCount: 1,
+  unverifiedSelfReported: true,
+};
+
 function formatGhs(amount) {
   return `GHS ${Number(amount).toLocaleString("en-US", {
     minimumFractionDigits: 2,
@@ -24,8 +37,13 @@ export class DemoLenderPage {
     ruleBody.replaceChildren();
     for (const tier of rules.tiers) {
       const row = document.createElement("tr");
+      const tierCell = document.createElement("td");
+      tierCell.append(
+        el("span", `Tier ${tier.id}`, `tier-pill tier-${tier.id}`),
+        document.createTextNode(tier.label),
+      );
       row.append(
-        el("td", `Tier ${tier.id} (${tier.label})`),
+        tierCell,
         el("td", formatGhs(tier.minAverageInflow), "num"),
         el("td", `${Math.round(tier.minPositiveRatio * 100)}%`, "num"),
         el("td", String(tier.maxBoostUses), "num"),
@@ -37,25 +55,8 @@ export class DemoLenderPage {
     }
 
     const applyBtn = document.querySelector("#apply-with-momo");
+    const fillSampleBtn = document.querySelector("#fill-sample-summary");
     const applyStatus = document.querySelector("#apply-status");
-    applyBtn.addEventListener("click", () => {
-      const assistantSection = document.querySelector("#assistant");
-      assistantSection?.scrollIntoView({ behavior: "smooth" });
-      const chatInput = document.querySelector("#agent-app textarea, #agent-app input[type='text']");
-      const prompt =
-        "Ask MoMo Proof for my approved cash-flow summary and calculate an initial loan offer.";
-      if (chatInput) {
-        chatInput.value = prompt;
-        chatInput.dispatchEvent(new Event("input", { bubbles: true }));
-        chatInput.focus();
-        applyStatus.textContent =
-          "Prefilled the assistant chat below. Press Send to trigger the MoMo Proof consent card.";
-      } else {
-        applyStatus.textContent =
-          "Open the Demo Lender Assistant below and ask it to request your approved summary from MoMo Proof.";
-      }
-    });
-
     const quoteForm = document.querySelector("#manual-quote-form");
     const summaryInput = document.querySelector("#summary-json");
     const requestedInput = document.querySelector("#requested-amount");
@@ -66,6 +67,36 @@ export class DemoLenderPage {
     const counterRound = document.querySelector("#counter-round");
     const letterForm = document.querySelector("#letter-form");
     const aliasInput = document.querySelector("#borrower-alias");
+
+    applyBtn.addEventListener("click", () => {
+      const assistantSection = document.querySelector("#assistant");
+      assistantSection?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const chatInput = document.querySelector("#agent-app textarea, #agent-app input[type='text']");
+      const prompt =
+        "Ask MoMo Proof for my approved cash-flow summary and calculate an initial loan offer.";
+      if (chatInput) {
+        chatInput.value = prompt;
+        chatInput.dispatchEvent(new Event("input", { bubbles: true }));
+        chatInput.focus();
+        applyStatus.textContent =
+          "Prefilled the Underwriter Assistant chat. Press Send to trigger the MoMo Proof consent card.";
+      } else {
+        applyStatus.textContent =
+          "Add your AI provider key in the Underwriter Assistant panel, then ask it to fetch your approved summary from MoMo Proof.";
+      }
+    });
+
+    if (fillSampleBtn) {
+      fillSampleBtn.addEventListener("click", () => {
+        summaryInput.value = JSON.stringify(SAMPLE_APPROVED_SUMMARY, null, 2);
+        requestedInput.value = "2000";
+        const result = lenderStore.calculateOffer(SAMPLE_APPROVED_SUMMARY, 2000);
+        if (result.ok && result.decision.approved) {
+          applyStatus.textContent = `Quoted Tier ${result.decision.offer.tier} sample offer: ${formatGhs(result.decision.offer.principal)} over ${result.decision.offer.termWeeks} weeks.`;
+          quoteStatus.textContent = applyStatus.textContent;
+        }
+      });
+    }
 
     quoteForm.addEventListener("submit", (event) => {
       event.preventDefault();
@@ -124,7 +155,7 @@ export class DemoLenderPage {
         expectedVersion: state.version,
       });
       quoteStatus.textContent = result.ok
-        ? "Issued DEMO_OFFER_ONLY letter below. No money moves and nothing is signed."
+        ? "Issued DEMO_OFFER_ONLY letter above. No money moves and nothing is signed."
         : result.reason;
     });
 
@@ -141,15 +172,20 @@ export class DemoLenderPage {
     offerBox.replaceChildren();
     if (state.latestOffer) {
       const offer = state.latestOffer;
+      const kpi = el("div", undefined, "quote-kpi");
+      kpi.append(
+        el("span", `Tier ${offer.tier} Quote`, `tier-pill tier-${offer.tier}`),
+        el("strong", `${formatGhs(offer.weeklyPayment)} / wk`),
+      );
       offerBox.append(
-        el("p", `FICTIONAL QUOTE - Tier ${offer.tier}`, "badge badge-slate"),
+        kpi,
         el(
           "p",
           `Principal ${formatGhs(offer.principal)} (cap ${formatGhs(offer.maxPrincipal)}) over ${offer.termWeeks} weeks`,
         ),
         el(
           "p",
-          `Fee (${offer.feeRatePercent}%): ${formatGhs(offer.totalFee)} | Total repayable: ${formatGhs(offer.totalRepayable)} | Weekly payment: ${formatGhs(offer.weeklyPayment)}`,
+          `Fee (${offer.feeRatePercent}%): ${formatGhs(offer.totalFee)} | Total repayable: ${formatGhs(offer.totalRepayable)}`,
           "num-line",
         ),
         el("p", `Allowed terms for Tier ${offer.tier}: ${offer.allowedTerms.join(", ")} weeks`, "muted"),
@@ -157,14 +193,14 @@ export class DemoLenderPage {
       );
     } else if (state.latestDecision && !state.latestDecision.approved) {
       offerBox.append(
-        el("p", "DECLINED BY RULE TABLE", "badge badge-warn"),
+        el("span", "DECLINED BY RULE TABLE", "pill pill-warn"),
         el("p", state.latestDecision.reasons.join(" ")),
       );
     } else {
       offerBox.append(
         el(
           "p",
-          "No active quote yet. Click Apply with MoMo Proof above or paste an approved summary JSON.",
+          "No active quote yet. Click Apply with MoMo Proof or Fill sample summary above to test the rule table.",
           "muted",
         ),
       );
@@ -174,11 +210,11 @@ export class DemoLenderPage {
     if (state.latestLetter) {
       const letter = state.latestLetter;
       letterBox.append(
-        el("p", `${letter.status} - ${letter.lenderName}`, "badge badge-warn"),
-        el("p", `Issued at: ${letter.issuedAt} | Borrower alias: ${letter.borrowerAlias}`),
+        el("span", `${letter.status} \u00b7 ${letter.lenderName}`, "pill pill-warn"),
+        el("p", `Issued: ${letter.issuedAt} | Alias: ${letter.borrowerAlias}`),
         el(
           "p",
-          `Tier ${letter.tier} | Principal ${formatGhs(letter.principal)} | Term ${letter.termWeeks} weeks | Weekly payment ${formatGhs(letter.weeklyPayment)} | Total repayable ${formatGhs(letter.totalRepayable)}`,
+          `Tier ${letter.tier} | ${formatGhs(letter.principal)} over ${letter.termWeeks} wks | ${formatGhs(letter.weeklyPayment)}/wk | Total ${formatGhs(letter.totalRepayable)}`,
           "num-line",
         ),
         el("p", letter.disclaimer, "muted"),

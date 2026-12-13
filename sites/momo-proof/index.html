@@ -1,172 +1,277 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="MoMo Proof: turn your local MTN MoMo statement and SMS into an aggregate cash-flow summary without sending raw messages across origins.">
-    <title>MoMo Proof - Private Local Cash-Flow Summary</title>
-    <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="styles.css">
-    <script type="module" src="app.js"></script>
-    <script type="module" src="site.js"></script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MoMo Proof - Local Cash-Flow Console</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    />
+    <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
-    <header class="site-header">
-      <div class="container header-inner">
-        <a class="brand" href="#">MoMo <span>Proof</span></a>
-        <nav aria-label="Primary">
-          <a href="#workspace">Local data</a>
-          <a href="#consent">Consent card</a>
-          <a href="#offer">Offer view</a>
-          <a href="#assistant">Assistant</a>
-          <a href="https://demo-lender-oaw.vercel.app/" target="_blank" rel="noopener">Demo Lender (Fictional)</a>
-        </nav>
-      </div>
-    </header>
-
-    <main class="container">
-      <section class="hero" aria-labelledby="hero-title">
-        <p class="eyebrow">Borrower site - Local-first Open Agentic Web demo</p>
-        <h1 id="hero-title">Prove your mobile money cash flow without handing over your messages.</h1>
-        <p class="lead">
-          Parse your MTN MoMo statement PDF and Boost SMS inside this browser tab. Review the exact aggregate numbers before approving them for Demo Lender (Fictional).
-        </p>
-        <p class="notice-bar">
-          <strong>Honest limit:</strong> Cash-flow summaries are self-reported and unverified. A lender cannot cryptographically prove uploaded statements or SMS are genuine without a signed provider statement or open data-sharing API. No money moves and nothing is signed.
-        </p>
-      </section>
-
-      <div id="workspace" class="two-col">
-        <section class="card" aria-labelledby="input-heading">
-          <div class="card-head">
-            <h2 id="input-heading">1. Private local input</h2>
-            <span class="badge badge-private">Stays in this tab</span>
+    <div class="vault-shell" data-active-view="overview">
+      <aside class="vault-rail" aria-label="Workspace navigation">
+        <div class="rail-top">
+          <div class="brand">
+            <svg class="brand-mark" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
+              <rect x="1" y="1" width="16" height="16" rx="4" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-width="1.5" />
+              <path d="M5 11.5V6.5L9 9.5L13 6.5V11.5" fill="none" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span class="brand-name">MoMo Proof</span>
           </div>
-          <p class="muted">
-            Raw statements, SMS lines, phone numbers and counterparty names are parsed locally in JavaScript and never sent over the network.
+
+          <nav class="rail-nav" aria-label="Console sections">
+            <button type="button" class="nav-item active" data-nav="overview" aria-current="page">
+              <span>Overview</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="import">
+              <span>Local PDF / SMS</span>
+              <span class="nav-count" id="nav-source-state">Empty</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="transactions">
+              <span>Transactions</span>
+              <span class="nav-count" id="nav-tx-count">0</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="unread">
+              <span>Unread lines</span>
+              <span class="nav-count" id="nav-unread-count">0</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="offer">
+              <span>Offer &amp; Letter</span>
+              <span class="nav-count" id="nav-offer-badge">None</span>
+            </button>
+          </nav>
+
+          <ol class="pipeline" aria-label="Workflow status">
+            <li id="step-1" class="step-item active">
+              <span class="step-dot" aria-hidden="true"></span>
+              <span>Local parse</span>
+            </li>
+            <li id="step-2" class="step-item">
+              <span class="step-dot" aria-hidden="true"></span>
+              <span>10-field consent</span>
+            </li>
+            <li id="step-3" class="step-item">
+              <span class="step-dot" aria-hidden="true"></span>
+              <span>Demo offer</span>
+            </li>
+          </ol>
+        </div>
+
+        <footer class="rail-foot">
+          <div class="net-status">
+            <span class="net-dot" aria-hidden="true"></span>
+            <span>NET: 0 REQ &middot; LOCAL ONLY</span>
+          </div>
+          <p class="honest-note">
+            <strong>Honest limit:</strong> Self-reported &amp; unverified. Demo Lender (Fictional) is not a bank.
           </p>
+          <a
+            class="partner-link"
+            href="https://demo-lender-oaw.vercel.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Demo Lender (Fictional) <span aria-hidden="true">&#8599;</span>
+          </a>
+        </footer>
+      </aside>
 
-          <form id="parse-form" class="stack">
-            <div class="row-actions">
-              <button id="load-demo" type="button" class="btn-secondary">Load synthetic Ghana MoMo sample</button>
-              <label class="file-label" for="statement-file">Upload local PDF or TXT</label>
-              <input id="statement-file" type="file" accept=".pdf,.txt">
+      <main class="vault-center">
+        <header class="console-bar">
+          <div class="bar-title">
+            <h1 id="console-heading">Local Cash-Flow Ledger</h1>
+            <span id="parse-status" class="bar-status" role="status" aria-live="polite">
+              Ready. Load a local statement or synthetic sample.
+            </span>
+          </div>
+          <div class="bar-actions">
+            <button type="button" id="open-import" class="btn-secondary">Import PDF / SMS</button>
+            <button type="button" id="load-demo" class="btn-primary">Load Ghana sample</button>
+          </div>
+        </header>
+
+        <section id="summary-metrics" class="kpi-strip" aria-label="Cash-flow summary metrics"></section>
+
+        <div class="console-body">
+          <section class="view-section view-overview-block" data-section="overview-months" aria-label="Monthly breakdown visual">
+            <div class="section-head">
+              <h2>Monthly cash flow</h2>
+              <span id="tx-count-pill" class="mono-meta">0 transactions, 0 unread &middot; private to this tab</span>
             </div>
-            <p id="file-status" class="status-line" role="status"></p>
+            <div id="monthly-visual" class="months-grid"></div>
+          </section>
 
-            <label for="statement-text">MTN MoMo statement text</label>
-            <textarea id="statement-text" rows="6" placeholder="Paste MTN MoMo statement rows or upload a PDF above..."></textarea>
-
-            <label for="sms-text">Optional MoMo SMS lines (needed for MoMo Boost overdraft tracking)</label>
-            <textarea id="sms-text" rows="4" placeholder="Paste MoMo Boost or transaction SMS lines..."></textarea>
-
-            <div class="field-grid">
-              <div>
-                <label for="period-from">From month (YYYY-MM)</label>
-                <input id="period-from" value="2026-08" required>
+          <section class="view-section view-import-block" data-section="import-form" aria-label="Local statement and SMS import">
+            <div class="section-head">
+              <h2>Local PDF &amp; SMS parser</h2>
+              <span class="mono-meta">Zero network upload</span>
+            </div>
+            <form id="parse-form" class="import-form">
+              <div id="dropzone" class="dropzone">
+                <div class="dropzone-copy">
+                  <label for="statement-file" class="dropzone-label">Drop MTN MoMo PDF or TXT here</label>
+                  <span id="file-status" class="mono-meta" role="status" aria-live="polite">
+                    Parsed in this browser tab only. Raw files never leave this device.
+                  </span>
+                </div>
+                <input id="statement-file" type="file" accept=".pdf,.txt,.csv" />
               </div>
-              <div>
-                <label for="period-to">To month (YYYY-MM)</label>
-                <input id="period-to" value="2026-10" required>
+
+              <div class="form-row-3">
+                <label class="field">
+                  <span>From (YYYY-MM)</span>
+                  <input id="period-from" type="text" placeholder="2026-08" />
+                </label>
+                <label class="field">
+                  <span>To (YYYY-MM)</span>
+                  <input id="period-to" type="text" placeholder="2026-10" />
+                </label>
+                <label class="field">
+                  <span>Max weekly payment (GHS)</span>
+                  <input id="weekly-limit" type="number" min="1" step="1" value="200" />
+                </label>
               </div>
-              <div>
-                <label for="weekly-limit">Max weekly repayment (GHS)</label>
-                <input id="weekly-limit" type="number" min="1" step="1" value="200" required>
+
+              <div class="form-row-2">
+                <label class="field">
+                  <span>Statement text</span>
+                  <textarea
+                    id="statement-text"
+                    rows="7"
+                    placeholder="Paste MTN MoMo statement rows here, or upload a PDF above..."
+                  ></textarea>
+                </label>
+                <label class="field">
+                  <span>MoMo Boost / transaction SMS</span>
+                  <textarea
+                    id="sms-text"
+                    rows="7"
+                    placeholder="Paste MTN MoMo / Boost SMS messages here..."
+                  ></textarea>
+                </label>
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn-primary">Parse locally</button>
+                <span class="mono-meta">Unreadable lines are flagged, never guessed.</span>
+              </div>
+            </form>
+          </section>
+
+          <section class="view-section view-transactions-block" data-section="transactions-table" aria-label="Local transactions">
+            <div class="section-head">
+              <h2>Local transactions</h2>
+              <span class="mono-meta">Never leaves this browser tab</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Kind</th>
+                    <th>Counterparty (Private)</th>
+                    <th class="num">Amount (GHS)</th>
+                    <th class="num">Fee</th>
+                    <th class="num">Boost</th>
+                    <th>Source</th>
+                  </tr>
+                </thead>
+                <tbody id="tx-body"></tbody>
+              </table>
+              <div id="tx-empty" class="empty-inline">
+                <p>No local transactions loaded yet.</p>
+                <div class="empty-actions">
+                  <button type="button" class="btn-primary" data-trigger="demo">Load synthetic Ghana sample</button>
+                  <button type="button" class="btn-secondary" data-trigger="import">Upload MTN MoMo PDF</button>
+                </div>
               </div>
             </div>
+          </section>
 
-            <button type="submit" class="btn-primary">Parse and summarise locally</button>
-            <p id="parse-status" class="status-line" role="status"></p>
-          </form>
+          <section class="view-section view-monthly-table-block" data-section="monthly-table" aria-label="Monthly ledger totals">
+            <div class="section-head">
+              <h2>Monthly totals</h2>
+              <span class="mono-meta">Aggregate figures used for summary</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Month</th>
+                    <th class="num">Total In</th>
+                    <th class="num">Total Out</th>
+                    <th class="num">Fees</th>
+                    <th class="num">Boost Uses</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="monthly-body"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="view-section view-unread-block" data-section="unread-list" aria-label="Unread lines">
+            <div class="section-head">
+              <h2>Flagged unread lines</h2>
+              <span class="mono-meta">Excluded from totals, never guessed</span>
+            </div>
+            <ul id="unread-list" class="unread-list"></ul>
+          </section>
+
+          <section class="view-section view-offer-block" data-section="offer-letter" aria-label="Demo lender offer">
+            <div class="section-head">
+              <h2>Offer &amp; letter</h2>
+              <span class="mono-meta">DEMO_OFFER_ONLY &middot; Non-binding</span>
+            </div>
+            <div id="offer-view" class="offer-panel"></div>
+          </section>
+        </div>
+      </main>
+
+      <aside class="vault-right" aria-label="Consent boundary and Advocate assistant">
+        <section class="consent-pane" aria-label="Consent boundary">
+          <div class="pane-head">
+            <h2>Consent Boundary (10 fields)</h2>
+            <span id="consent-badge" class="badge badge-locked">LOCKED</span>
+          </div>
+          <pre id="consent-preview" class="json-viewer" aria-label="Approved summary JSON preview"></pre>
+          <div class="consent-actions">
+            <button type="button" id="approve-summary" class="btn-primary" disabled>
+              Approve summary
+            </button>
+            <button type="button" id="revoke-summary" class="btn-danger-outline" disabled>
+              Revoke
+            </button>
+          </div>
         </section>
 
-        <section class="card" id="consent" aria-labelledby="consent-heading">
-          <div class="card-head">
-            <h2 id="consent-heading">2. Summary and consent card</h2>
-            <span id="consent-badge" class="badge badge-private">Not shared yet</span>
-          </div>
-          <div id="summary-metrics" class="metric-grid"></div>
-
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  <th class="num">Inflow</th>
-                  <th class="num">Outflow</th>
-                  <th class="num">Fees</th>
-                  <th class="num">Boost</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="monthly-body"></tbody>
-            </table>
+        <section class="agent-pane" aria-label="MoMo Proof Advocate assistant">
+          <div class="pane-head">
+            <h2>Advocate Assistant</h2>
+            <span id="assistant-status" class="agent-status" role="status" aria-live="polite">
+              Connecting...
+            </span>
           </div>
 
-          <h3>Exact JSON allowed to leave this site</h3>
-          <pre id="consent-preview" class="code-box"></pre>
-          <div class="row-actions">
-            <button id="approve-summary" type="button" class="btn-primary" disabled>Approve summary for Demo Lender</button>
-            <button id="revoke-summary" type="button" class="btn-secondary" disabled>Revoke approval</button>
-          </div>
-        </section>
-      </div>
-
-      <section class="card" aria-labelledby="tx-heading">
-        <div class="card-head">
-          <h2 id="tx-heading">Parsed local transactions</h2>
-          <span class="badge badge-private">Never shared</span>
-        </div>
-        <p id="tx-empty" class="muted">No transactions parsed yet.</p>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Kind</th>
-                <th>Counterparty</th>
-                <th class="num">Amount</th>
-                <th class="num">Fee</th>
-                <th class="num">Boost fee</th>
-                <th>Source</th>
-              </tr>
-            </thead>
-            <tbody id="tx-body"></tbody>
-          </table>
-        </div>
-        <h3>Flagged unread lines (never guessed)</h3>
-        <ul id="unread-list" class="plain-list"></ul>
-      </section>
-
-      <section class="card" id="offer" aria-labelledby="offer-heading">
-        <h2 id="offer-heading">3. Demo Lender offer and letter</h2>
-        <div id="offer-view"></div>
-      </section>
-
-      <section class="card assistant-card" id="assistant" aria-labelledby="assistant-heading">
-        <h2 id="assistant-heading">4. MoMo Proof Assistant (BYOK)</h2>
-        <p class="muted">
-          Bring your own AI provider key in settings below. Your key stays in this browser and goes only to your chosen model router. Before contacting Demo Lender (Fictional), the browser shows a consent card with the exact request preview.
-        </p>
-        <p id="assistant-status" class="status-line" role="status">Connecting assistant...</p>
-        <div id="agent-app">
-          <div data-ns-slot="header"></div>
-          <div class="assistant-tools">
-            <div data-ns-slot="agents"></div>
-            <details class="assistant-settings" open>
-              <summary>AI model settings (BYOK)</summary>
-              <div data-ns-slot="settings"></div>
+          <div id="agent-app" class="ns-composed-app">
+            <div class="ns-slot-header" data-ns-slot="header"></div>
+            <div class="ns-slot-settings" data-ns-slot="settings"></div>
+            <details class="agents-fold">
+              <summary>Connected agents</summary>
+              <div class="ns-slot-agents" data-ns-slot="agents"></div>
             </details>
+            <div class="ns-slot-chat" data-ns-slot="chat"></div>
           </div>
-          <div data-ns-slot="chat"></div>
-        </div>
-      </section>
-    </main>
+        </section>
+      </aside>
+    </div>
 
-    <footer class="site-footer">
-      <div class="container">
-        MoMo Proof - Open Agentic Web Challenge demo (Apache-2.0). Local-first parsing; no real money moves.
-      </div>
-    </footer>
+    <script type="module" src="./app.js"></script>
+    <script type="module" src="./site.js"></script>
   </body>
 </html>

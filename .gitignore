@@ -5,3 +5,5 @@ dist/
 .build-lib/
 .vercel/
 *.log
+.impeccable/
+PRODUCT.md
