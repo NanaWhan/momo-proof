@@ -1,0 +1,105 @@
+# MoMo Proof + Demo Lender (Fictional)
+
+License: Apache-2.0 (see [LICENSE](./LICENSE)).
+
+Open Agentic Web Challenge entry: **"Prove your income without showing your messages."**
+
+## What it does and who it is for
+
+Millions of people in Ghana earn and spend through MTN Mobile Money (MoMo) and have no payslip or formal credit file. To apply for a small working-capital loan, they either hand a lender months of private SMS messages or get turned away.
+
+This project runs **two independent Open Agentic Web sites on two separate origins**, each with its own browser-hosted agent network:
+
+1. **MoMo Proof** (borrower site, `sites/momo-proof/`): parses an MTN MoMo statement PDF (or pasted text) and optional MoMo SMS locally in the browser tab, merges MoMo Boost overdraft fees by transaction ID, flags unreadable lines without guessing, and lets the borrower review and approve **only 10 aggregate cash-flow fields** (`SharedProofSummary`). Raw SMS, transaction rows, phone numbers, and counterparty names never leave the tab.
+2. **Demo Lender (Fictional)** (peer site, `sites/demo-lender/`): a clearly labelled fictional micro-lender that quotes deterministic GHS offers from a published 3-tier rule table, negotiates counter-offers strictly within tier caps (max 3 rounds), and produces a `DEMO_OFFER_ONLY` offer letter. No money moves and nothing is signed.
+
+### Why agents
+
+Plain static pages cannot do this flow cleanly: the borrower's agents inspect private local data inside the browser tab, enforce a consent boundary across origins (with the browser's consent card shown before any network request), and compare or negotiate loan terms against the borrower's weekly repayment limit on their behalf.
+
+## Honest limit
+
+**Cash-flow summaries are self-reported and unverified.** Demo Lender cannot cryptographically prove that an uploaded statement PDF or pasted SMS is genuine. A production version requires a signed statement from the mobile money provider or an open data-sharing API. This demo proves the cross-origin protocol, consent boundary, deterministic rule-table underwriting, and privacy architecture.
+
+## Architecture
+
+| Site | Network | Front agent | Specialists | Website actions |
+| --- | --- | --- | --- | --- |
+| `sites/momo-proof/` | `momo_proof` | `momo_advocate` | `statement_reader`, `cashflow_summariser` | Local: `get_proof_state`, `get_approved_summary`, `evaluate_borrower_offer`, `accept_offer` (`irreversible`). Bridge (`read` only, Demo Lender origin only): `get_approved_summary` |
+| `sites/demo-lender/` | `demo_lender` | `lender_underwriter` | `offer_clerk` | Local: `get_lender_rules`, `calculate_loan_offer`, `evaluate_counter_offer`, `issue_offer_letter` (`irreversible`). Bridge (`read` only, MoMo Proof origin only): `get_lender_rules`, `calculate_loan_offer`, `evaluate_counter_offer` |
+
+Core pure-TypeScript domain library (`src/`, zero runtime dependencies):
+
+- `src/statement.ts`: MTN MoMo 90-day statement parser (comma amounts, wrapped names, split `INTEROPERABILITY PULL OVA`, explicit `unread` array).
+- `src/sms.ts`: MTN MoMo SMS parser (6 templates including both MoMo Boost overdraft variants; ignores MTN bundle/promo adverts; flags unknown lines).
+- `src/merge.ts`: merges statement and SMS records by 11-digit transaction ID, preserving `boostFee` without double-counting.
+- `src/summary.ts`: exact monthly and overall cash-flow aggregation (integer-cents math).
+- `src/consent.ts`: `buildSharedSummary` and `validateSharedSummary` allowlist (strictly 10 aggregate fields + `unverifiedSelfReported: true`; rejects raw or extra keys).
+- `src/lender.ts`: deterministic published `LENDER_RULE_TABLE` (Tiers A, B, C), integer-pesewa pricing, and explicit decline reasons.
+- `src/negotiation.ts`: borrower weekly-limit evaluator, bounded lender counter-offer evaluator (3-round cap), and `DEMO_OFFER_ONLY` offer letter builder.
+
+Each site ships an unchanged copy of the Open Agentic Web browser runtime (`runtime/`), zero third-party CDN scripts, and `peer_policy.mode: "closed"` with exact `allowed_peers`.
+
+## Requirements
+
+- Node.js 22+ (tested on Node.js 24)
+- Visitor BYOK key for live LLM chat (OpenRouter, Otari, or any CORS-enabled OpenAI-compatible router); both sites also work directly without an AI key for local parsing, consent review, and deterministic rule-table calculation.
+
+## Quick start (local two-origin run)
+
+1. Install dev dependencies (TypeScript only):
+
+   ```bash
+   npm install
+   ```
+
+2. Run typecheck, site network validation, and the test suite:
+
+   ```bash
+   npm run typecheck
+   npm run check:sites
+   npm test
+   ```
+
+3. Serve both sites on **distinct loopback hostnames** (`127.0.0.1` and `localhost`) so browser cookies stay isolated between origins. From the parent folder that contains the upstream `agentic-web` scripts (or any static server sending `Access-Control-Allow-Origin: *` on JSON files and no `X-Frame-Options` on `bridge/action-bridge.html`):
+
+   ```bash
+   # Terminal 1 (MoMo Proof)
+   node ../upstream/skills/agentify-website/scripts/serve_site.mjs sites/momo-proof --host 127.0.0.1 --port 8080
+
+   # Terminal 2 (Demo Lender - Fictional)
+   node ../upstream/skills/agentify-website/scripts/serve_site.mjs sites/demo-lender --host localhost --port 8081
+   ```
+
+4. Open `http://127.0.0.1:8080/` (MoMo Proof) and `http://localhost:8081/` (Demo Lender).
+5. On MoMo Proof, click **Load synthetic Ghana MoMo sample** (no personal data needed), confirm zero outgoing network requests in DevTools, then click **Approve summary for Demo Lender**.
+6. Add your BYOK key under **AI model settings (BYOK)** and ask the assistant to request an offer from Demo Lender (Fictional) or apply from Demo Lender's page.
+
+## Deploying to two public HTTPS origins
+
+Before hosting on two public HTTPS origins (for example, GitHub Pages and Vercel):
+
+1. Update partner network URLs and origins in:
+   - `sites/momo-proof/momo_proof.hocon`, `agent-manifest.json`, `state.js`, `index.html`, `bridge/bridge-actions.js`
+   - `sites/demo-lender/demo_lender.hocon`, `agent-manifest.json`, `state.js`, `index.html`, `bridge/bridge-actions.js`
+2. Rebuild and check all generated network and discovery files:
+
+   ```bash
+   npm run build:sites
+   npm run check:sites
+   ```
+
+3. Ensure your host sends `Access-Control-Allow-Origin: *` on `agent-manifest.json`, `*.network.json`, `links.json`, `agent-mcp.json`, and `.well-known/*`, sends no `X-Frame-Options` on `bridge/action-bridge.html`, and sends `Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'` on `runtime/sandbox-worker.js`.
+
+## Project scripts
+
+| Script | What it runs |
+| --- | --- |
+| `npm run typecheck` | `tsc --noEmit` across `src/` and `test/` |
+| `npm test` | `node --test` (47 tests across 9 suites) |
+| `npm run build:sites` | Compiles `src/*.ts` to browser ESM `lib/` and runs upstream `build_network.mjs` on both sites |
+| `npm run check:sites` | Runs upstream `build_network.mjs --check` on both sites (fails if any generated file drifts) |
+
+## Notice
+
+Demo Lender is entirely fictional and does not represent any real bank, fintech, or mobile money lender. All built-in demo statements and SMS use invented names, numbers, and transaction IDs.
