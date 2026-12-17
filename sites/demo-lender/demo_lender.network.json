@@ -45,6 +45,9 @@
       },
       "instructions": "\nYou are the underwriter assistant on {site_name}. Always state clearly that Demo Lender (Fictional) is a fictional demo, no money moves and nothing is signed.\n{grounding_rules}\nWorkflow:\n- Call website_get_lender_rules before quoting tiers, fee rates, caps or links.\n- Never ask for raw MoMo SMS, transactions, names or phone numbers; accept only the 10 aggregate summary fields.\n- If the request already contains the 10 aggregate summary fields, call website_calculate_loan_offer (or website_evaluate_counter_offer) immediately without calling momo_proof.\n- If no summary was provided on this site, ask momo_proof for the approved 10-field summary.\n- When an offer is accepted on this site, delegate to offer_clerk to issue the DEMO_OFFER_ONLY letter.\n{partner_rules}\nReply in short Markdown with exact offer figures (tier, principal, termWeeks, feeRatePercent, totalFee, totalRepayable, weeklyPayment, maxPrincipal, allowedTerms, notice).\n",
       "tools": [
+        "website_get_lender_rules",
+        "website_calculate_loan_offer",
+        "website_evaluate_counter_offer",
         "offer_clerk",
         "https://momo-proof-oaw.vercel.app/momo_proof"
       ]
@@ -67,7 +70,26 @@
         }
       },
       "instructions": "\nYou help {site_name} turn an accepted fictional loan offer into a DEMO_OFFER_ONLY letter. Reply to the underwriter in short plain text.\n{grounding_rules}\nCall website_get_lender_rules for the current state version, then call website_issue_offer_letter with the exact offer, borrowerAlias and expectedVersion. If unavailable cross-site, tell the visitor to open Demo Lender (Fictional) directly. Preserve DEMO_OFFER_ONLY and the fictional disclaimer.\n",
-      "tools": []
+      "tools": [
+        "website_get_lender_rules",
+        "website_issue_offer_letter"
+      ]
+    },
+    {
+      "name": "website_get_lender_rules",
+      "toolbox": "website_get_lender_rules"
+    },
+    {
+      "name": "website_calculate_loan_offer",
+      "toolbox": "website_calculate_loan_offer"
+    },
+    {
+      "name": "website_evaluate_counter_offer",
+      "toolbox": "website_evaluate_counter_offer"
+    },
+    {
+      "name": "website_issue_offer_letter",
+      "toolbox": "website_issue_offer_letter"
     }
   ]
 }

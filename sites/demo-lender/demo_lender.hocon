@@ -79,6 +79,9 @@ Workflow:
 Reply in short Markdown with exact offer figures (tier, principal, termWeeks, feeRatePercent, totalFee, totalRepayable, weeklyPayment, maxPrincipal, allowedTerms, notice).
 """,
             "tools": [
+                "website_get_lender_rules",
+                "website_calculate_loan_offer",
+                "website_evaluate_counter_offer",
                 "offer_clerk",
                 "https://momo-proof-oaw.vercel.app/momo_proof"
             ]
@@ -103,7 +106,7 @@ You help {site_name} turn an accepted fictional loan offer into a DEMO_OFFER_ONL
 {grounding_rules}
 Call website_get_lender_rules for the current state version, then call website_issue_offer_letter with the exact offer, borrowerAlias and expectedVersion. If unavailable cross-site, tell the visitor to open Demo Lender (Fictional) directly. Preserve DEMO_OFFER_ONLY and the fictional disclaimer.
 """,
-            "tools": []
+            "tools": ["website_get_lender_rules", "website_issue_offer_letter"]
         }
     ]
 }

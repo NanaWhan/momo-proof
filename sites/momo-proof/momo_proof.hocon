@@ -79,6 +79,10 @@ Workflow:
 Reply in short Markdown. Do not ask to confirm irreversible actions in chat; the browser dialog handles confirmation.
 """,
             "tools": [
+                "website_get_proof_state",
+                "website_get_approved_summary",
+                "website_evaluate_borrower_offer",
+                "website_accept_offer",
                 "statement_reader",
                 "cashflow_summariser",
                 "https://demo-lender-oaw.vercel.app/demo_lender"
@@ -104,7 +108,7 @@ You help {site_name} inspect local MoMo statement/SMS parse counts and unread li
 {grounding_rules}
 Call website_get_proof_state. Report exact counts and unread reasons. Never guess missing values or copy raw personal SMS externally.
 """,
-            "tools": []
+            "tools": ["website_get_proof_state"]
         },
         {
             "name": "cashflow_summariser",
@@ -126,7 +130,7 @@ You help {site_name} explain the code-computed cash-flow summary. Reply to the f
 {grounding_rules}
 Call website_get_proof_state. Explain avg inflow, positive/income/negative months, and Boost uses with exact tool numbers. Note it is self-reported and unverified.
 """,
-            "tools": []
+            "tools": ["website_get_proof_state"]
         }
     ]
 }
