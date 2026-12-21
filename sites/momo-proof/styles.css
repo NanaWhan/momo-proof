@@ -781,7 +781,7 @@ button:disabled {
 }
 
 .data-table th {
-  padding: 12px 16px;
+  padding: 12px 10px;
   text-align: left;
   font-size: 12px;
   font-weight: 500;
@@ -791,9 +791,33 @@ button:disabled {
 }
 
 .data-table td {
-  padding: 12px 16px;
+  padding: 12px 10px;
   border-bottom: 1px solid var(--line);
   white-space: nowrap;
+}
+
+.data-table th:first-child,
+.data-table td:first-child {
+  padding-left: 14px;
+}
+
+.data-table th:last-child,
+.data-table td:last-child {
+  padding-right: 14px;
+}
+
+.tx-table {
+  font-size: 13px;
+}
+
+.tx-table .num {
+  font-size: 12px;
+}
+
+.tx-table td:nth-child(2),
+.tx-table td:nth-child(3) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .data-table tbody tr:last-child td {
