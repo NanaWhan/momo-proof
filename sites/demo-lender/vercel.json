@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": false,
+  "redirects": [
+    { "source": "/demo_lender", "destination": "/", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(agent-manifest\\.json|demo_lender\\.network\\.json|links\\.json|agent-mcp\\.json)",

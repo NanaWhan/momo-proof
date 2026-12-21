@@ -98,6 +98,17 @@ describe("published agent networks and manifests", () => {
     assert.ok(momo.instructions.includes("Keep replies to three short paragraphs or fewer, with no headings."));
   });
 
+  it("sends each network address to the site's home page, so an agent link to it never 404s", async () => {
+    for (const [site, network] of [["momo-proof", "momo_proof"], ["demo-lender", "demo_lender"]]) {
+      const config = await readJson(`sites/${site}/vercel.json`);
+      assert.deepEqual(
+        (config.redirects || []).find((r) => r.source === `/${network}`),
+        { source: `/${network}`, destination: "/", permanent: false },
+        site,
+      );
+    }
+  });
+
   it("registers every manifest agentTool in site-actions and keeps bridge actions strictly read-only", async () => {
     const momoManifest = await readJson("sites/momo-proof/agent-manifest.json");
     const momoRegistry = new ActionRegistry();

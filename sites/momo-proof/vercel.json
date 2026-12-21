@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": false,
+  "redirects": [
+    { "source": "/momo_proof", "destination": "/", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(agent-manifest\\.json|momo_proof\\.network\\.json|links\\.json|agent-mcp\\.json)",
