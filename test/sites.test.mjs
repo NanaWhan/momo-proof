@@ -72,6 +72,18 @@ describe("published agent networks and manifests", () => {
     assert.notEqual(momoManifest.allowed_peers[0], lenderManifest.allowed_peers[0]);
   });
 
+  it("tells both front agents to keep links outside italics and bold, which the chat shows as plain text", async () => {
+    const networks = [
+      ["sites/momo-proof/momo_proof.network.json", "momo_advocate"],
+      ["sites/demo-lender/demo_lender.network.json", "lender_underwriter"],
+    ];
+    for (const [file, front] of networks) {
+      const network = await readJson(file);
+      const agent = network.tools.find((tool) => tool.name === front);
+      assert.match(agent.instructions, /Write a link as \[name\]\(url\) on its own, never inside italics or bold\./);
+    }
+  });
+
   it("registers every manifest agentTool in site-actions and keeps bridge actions strictly read-only", async () => {
     const momoManifest = await readJson("sites/momo-proof/agent-manifest.json");
     const momoRegistry = new ActionRegistry();
