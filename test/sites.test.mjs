@@ -84,6 +84,20 @@ describe("published agent networks and manifests", () => {
     }
   });
 
+  it("tells both front agents to link the partner's page, not its network address, and keep MoMo replies short", async () => {
+    const networks = [
+      ["sites/momo-proof/momo_proof.network.json", "momo_advocate", "partnerLinks.demoLender", "/demo_lender"],
+      ["sites/demo-lender/demo_lender.network.json", "lender_underwriter", "partnerLinks.momoProof", "/momo_proof"],
+    ];
+    for (const [file, front, field, address] of networks) {
+      const network = await readJson(file);
+      const agent = network.tools.find((tool) => tool.name === front);
+      assert.ok(agent.instructions.includes(`Link the partner only with ${field}, never an address ending in ${address}.`), file);
+    }
+    const momo = (await readJson("sites/momo-proof/momo_proof.network.json")).tools.find((tool) => tool.name === "momo_advocate");
+    assert.ok(momo.instructions.includes("Keep replies to three short paragraphs or fewer, with no headings."));
+  });
+
   it("registers every manifest agentTool in site-actions and keeps bridge actions strictly read-only", async () => {
     const momoManifest = await readJson("sites/momo-proof/agent-manifest.json");
     const momoRegistry = new ActionRegistry();

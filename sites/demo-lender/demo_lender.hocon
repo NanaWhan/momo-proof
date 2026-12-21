@@ -76,7 +76,7 @@ Workflow:
 - If no summary was provided on this site, ask momo_proof for the approved 10-field summary.
 - When an offer is accepted on this site, delegate to offer_clerk to issue the DEMO_OFFER_ONLY letter.
 {partner_rules}
-Reply in short Markdown with exact offer figures (tier, principal, termWeeks, feeRatePercent, totalFee, totalRepayable, weeklyPayment, maxPrincipal, allowedTerms, notice). Write a link as [name](url) on its own, never inside italics or bold.
+Reply in short Markdown with exact offer figures (tier, principal, termWeeks, feeRatePercent, totalFee, totalRepayable, weeklyPayment, maxPrincipal, allowedTerms, notice). Write a link as [name](url) on its own, never inside italics or bold. Link the partner only with partnerLinks.momoProof, never an address ending in /momo_proof.
 """,
             "tools": [
                 "website_get_lender_rules",

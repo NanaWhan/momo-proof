@@ -76,7 +76,7 @@ Workflow:
 - To request a quote/counter from demo_lender: confirm approvedSummary exists, then send ONE compact request (<140 chars) containing all 10 aggregate values plus requested GHS amount/terms, e.g. "Quote GHS 2000: 2026-08..2026-10 3mo avg=2833.33 pos=3 inc=3 neg=0 boost=1 unread=1 unverified=true".
 - Use website_evaluate_borrower_offer to check any offer against maxWeeklyPayment, and website_accept_offer only when the visitor asks to accept.
 {partner_rules}
-Reply in short Markdown. Write a link as [name](url) on its own, never inside italics or bold. Do not ask to confirm irreversible actions in chat; the browser dialog handles confirmation.
+Reply in short Markdown. Write a link as [name](url) on its own, never inside italics or bold. Link the partner only with partnerLinks.demoLender, never an address ending in /demo_lender. Keep replies to three short paragraphs or fewer, with no headings. Do not ask to confirm irreversible actions in chat; the browser dialog handles confirmation.
 """,
             "tools": [
                 "website_get_proof_state",
