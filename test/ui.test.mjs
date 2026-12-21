@@ -103,7 +103,9 @@ describe("UI helpers, local PDF reader and confirmation dialogs", () => {
       },
     });
     assert.equal(momoOk.refusal, undefined);
-    assert.equal(momoOk.details.Principal, "GHS 2000");
+    assert.equal(momoOk.details.Principal, "GHS 2,000.00");
+    assert.equal(momoOk.details["Weekly payment"], "GHS 186.67");
+    assert.equal(momoOk.details["Total repayable"], "GHS 2,240.00");
 
     const momoStale = MomoAssistant.dialogContent({
       action: "accept_offer",
@@ -130,6 +132,9 @@ describe("UI helpers, local PDF reader and confirmation dialogs", () => {
     });
     assert.equal(lenderOk.refusal, undefined);
     assert.equal(lenderOk.details.Status, "DEMO_OFFER_ONLY (Fictional)");
+    assert.equal(lenderOk.details.Principal, "GHS 2,000.00");
+    assert.equal(lenderOk.details["Weekly payment"], "GHS 186.67");
+    assert.equal(lenderOk.details["Total repayable"], "GHS 2,240.00");
 
     const lenderBlank = LenderAssistant.dialogContent({
       action: "issue_offer_letter",

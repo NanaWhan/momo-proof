@@ -118,6 +118,13 @@ export class AssistantMount {
     };
   }
 
+  static formatGhs(amount) {
+    return `GHS ${Number(amount).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
   static reviewDetails(action, args) {
     if (action !== "issue_offer_letter") return {};
     const check = lenderStore.checkIssueLetter(args);
@@ -127,10 +134,10 @@ export class AssistantMount {
       Status: "DEMO_OFFER_ONLY (Fictional)",
       "Borrower alias": check.borrowerAlias,
       Tier: offer.tier,
-      Principal: `GHS ${offer.principal}`,
+      Principal: AssistantMount.formatGhs(offer.principal),
       Term: `${offer.termWeeks} weeks`,
-      "Weekly payment": `GHS ${offer.weeklyPayment}`,
-      "Total repayable": `GHS ${offer.totalRepayable}`,
+      "Weekly payment": AssistantMount.formatGhs(offer.weeklyPayment),
+      "Total repayable": AssistantMount.formatGhs(offer.totalRepayable),
     };
   }
 

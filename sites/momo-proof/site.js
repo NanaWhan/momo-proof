@@ -117,6 +117,13 @@ export class AssistantMount {
     };
   }
 
+  static formatGhs(amount) {
+    return `GHS ${Number(amount).toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
   static reviewDetails(action, args) {
     if (action !== "accept_offer") return {};
     const check = proofStore.checkAcceptOffer(args);
@@ -126,10 +133,10 @@ export class AssistantMount {
       "Borrower alias": check.borrowerAlias,
       Lender: offer.lenderName,
       Tier: offer.tier,
-      Principal: `GHS ${offer.principal}`,
+      Principal: AssistantMount.formatGhs(offer.principal),
       Term: `${offer.termWeeks} weeks`,
-      "Weekly payment": `GHS ${offer.weeklyPayment}`,
-      "Total repayable": `GHS ${offer.totalRepayable}`,
+      "Weekly payment": AssistantMount.formatGhs(offer.weeklyPayment),
+      "Total repayable": AssistantMount.formatGhs(offer.totalRepayable),
     };
   }
 
