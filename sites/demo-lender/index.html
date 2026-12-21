@@ -5,115 +5,99 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="Demo Lender (Fictional): rule-based fictional micro-lender for the Open Agentic Web Challenge. Quotes deterministic GHS offers using only an approved summary from MoMo Proof."
+      content="Demo Lender is a fictional micro-lender. It quotes loans from a published rate card using only the 10-field cash-flow summary a borrower approves in MoMo Proof."
     />
-    <title>Demo Lender (Fictional) - Underwriting Rule Desk</title>
+    <meta name="theme-color" content="#f3f5f8" />
+    <title>Demo Lender (Fictional) - Loan quotes from a published rate card</title>
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
-    />
+    <link rel="preload" href="fonts/source-serif-4-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
     <script type="module" src="app.js"></script>
     <script type="module" src="site.js"></script>
   </head>
   <body>
-    <div class="fictional-bar" role="note">
-      <div class="bar-inner">
-        <span class="bar-tag">FICTIONAL DEMO LENDER</span>
-        <span>Not a real financial institution. No money moves, no repayments are collected, and nothing is signed.</span>
-      </div>
-    </div>
+    <p class="fiction-note" role="note">
+      Fictional lender for a demo. No money moves, nothing is collected and nothing is signed.
+    </p>
 
     <header class="desk-header">
       <div class="header-inner">
-        <a class="brand" href="#">
+        <a class="brand" href="#top">
           <svg class="brand-mark" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
-            <rect x="1" y="1" width="18" height="18" rx="4" fill="#1e40af" />
-            <path d="M5 14h10M6.5 12V8.5M10 12V5.5M13.5 12V7" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" />
+            <path d="M3 16.25h14M4.5 13.5V8.75M8.5 13.5V8.75M11.5 13.5V8.75M15.5 13.5V8.75M2.75 6.75 10 3l7.25 3.75z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" />
           </svg>
-          <span>Demo Lender <em>(Fictional)</em></span>
+          <span>Demo Lender</span>
         </a>
-        <nav class="desk-nav" aria-label="Primary">
-          <a href="#rules">Rule table</a>
-          <a href="#calculator">Calculator</a>
-          <a href="#output">Quote &amp; letter</a>
+        <nav class="desk-nav" aria-label="Page sections">
+          <a href="#rules">Rate card</a>
+          <a href="#output">Quote and letter</a>
+          <a href="#calculator">Check by hand</a>
           <a href="#assistant">Assistant</a>
-          <a
-            class="peer-link"
-            href="https://momo-proof-oaw.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            MoMo Proof <span aria-hidden="true">&#8599;</span>
-          </a>
+        </nav>
+        <nav class="role-switch" aria-label="Choose a side of the demo">
+          <a class="role" href="https://momo-proof-oaw.vercel.app/" target="_blank" rel="noopener noreferrer">Borrower</a>
+          <span class="role is-current" aria-current="page">Lender</span>
         </nav>
       </div>
     </header>
 
-    <div class="desk-shell">
+    <div class="desk-shell" id="top">
       <main class="desk-main">
         <section class="desk-intro" aria-labelledby="hero-title">
-          <div class="intro-row">
-            <div class="intro-copy">
-              <h1 id="hero-title">Rule-Table Underwriting Desk</h1>
-              <p>
-                Quotes deterministic GHS offers strictly from the published rate table using only an approved 10-field aggregate summary from MoMo Proof. Raw transactions and SMS are rejected at the boundary.
-              </p>
-            </div>
-            <div class="intro-actions">
-              <button id="apply-with-momo" type="button" class="btn-primary">
-                Apply with MoMo Proof
-              </button>
-              <button id="fill-sample-summary" type="button" class="btn-secondary">
-                Fill sample summary
-              </button>
-            </div>
+          <div class="intro-copy">
+            <h1 id="hero-title">Loan quotes from a published rate card</h1>
+            <p>
+              Demo Lender reads only the 10-field summary a borrower approves in MoMo Proof. Raw transactions and SMS
+              are refused before any rule runs, and every quote comes from the table below.
+            </p>
+          </div>
+          <div class="intro-actions">
+            <button id="apply-with-momo" type="button" class="btn-primary">Apply with MoMo Proof</button>
+            <button id="fill-sample-summary" type="button" class="btn-secondary">Try a sample summary</button>
           </div>
           <p id="apply-status" class="status-line" role="status" aria-live="polite"></p>
 
-          <dl class="gates-strip" aria-label="Hard underwriting gates">
+          <dl class="gates-strip" aria-label="Rules every applicant must meet">
             <div class="gate-cell">
               <dt>History</dt>
-              <dd>3+ months</dd>
+              <dd>3 months or more</dd>
             </div>
             <div class="gate-cell">
-              <dt>Income regularity</dt>
-              <dd>67%+ months</dd>
+              <dt>Months with income</dt>
+              <dd>At least 67%</dd>
             </div>
             <div class="gate-cell">
-              <dt>Negative cap</dt>
-              <dd>50% max</dd>
+              <dt>Months ending down</dt>
+              <dd>At most 50%</dd>
             </div>
             <div class="gate-cell">
-              <dt>Min avg inflow</dt>
-              <dd>GHS 500</dd>
+              <dt>Average money in</dt>
+              <dd>GHS 500 a month</dd>
             </div>
             <div class="gate-cell">
-              <dt>Negotiation</dt>
-              <dd>3 rounds max</dd>
+              <dt>Counter-offers</dt>
+              <dd>Up to 3 rounds</dd>
             </div>
           </dl>
         </section>
 
         <section class="desk-panel" id="rules" aria-labelledby="rules-heading">
           <div class="panel-head">
-            <h2 id="rules-heading">Published fictional lending rule table</h2>
-            <span class="pill pill-warn">Deterministic &middot; Integer pesewas</span>
+            <h2 id="rules-heading">Rate card</h2>
+            <p class="panel-desc">Amounts are worked out in whole pesewas, so every quote can be checked by hand.</p>
           </div>
           <div class="table-wrap">
             <table class="rules-table">
               <thead>
                 <tr>
                   <th>Tier</th>
-                  <th class="num">Min inflow</th>
-                  <th class="num">Positive</th>
-                  <th class="num">Max Boost</th>
-                  <th>Principal cap</th>
+                  <th class="num">Money in from</th>
+                  <th class="num">Months up</th>
+                  <th class="num">Boost</th>
+                  <th>Most you can borrow</th>
                   <th>Terms</th>
-                  <th class="num">Fee rate</th>
+                  <th class="num">Fee</th>
                 </tr>
               </thead>
               <tbody id="rules-body"></tbody>
@@ -125,86 +109,66 @@
           <div class="output-split">
             <div class="output-col">
               <div class="panel-head">
-                <h2 id="offer-heading">Active quote</h2>
-                <span class="pill pill-blue">Rule-table verified</span>
+                <h2 id="offer-heading">Current quote</h2>
               </div>
               <div id="lender-offer-view" class="output-body"></div>
             </div>
             <div class="output-col">
               <div class="panel-head">
                 <h2 id="letter-heading">Offer letter</h2>
-                <span class="pill pill-warn">DEMO_OFFER_ONLY</span>
               </div>
-              <div id="lender-letter-view" class="output-body"></div>
+              <div id="lender-letter-view" class="letter-wrap"></div>
             </div>
           </div>
         </section>
 
         <section class="desk-panel" id="calculator" aria-labelledby="manual-heading">
           <div class="panel-head">
-            <h2 id="manual-heading">Direct rule-table calculator</h2>
-            <span class="pill pill-neutral">Works without AI key</span>
+            <h2 id="manual-heading">Check a summary by hand</h2>
+            <p class="panel-desc">
+              This works without an AI key. Paste a summary approved in MoMo Proof, or press Try a sample summary above.
+              Any extra private field is refused.
+            </p>
           </div>
-          <p class="panel-desc">
-            Paste an approved 10-field JSON summary from MoMo Proof (or click Fill sample summary above). Extra private fields are rejected.
-          </p>
 
           <form id="manual-quote-form" class="calc-form">
             <label class="field">
-              <span>Approved SharedProofSummary JSON</span>
-              <textarea
-                id="summary-json"
-                rows="6"
-                placeholder='{"periodFrom":"2026-08","periodTo":"2026-10","monthCount":3,...}'
-              ></textarea>
+              <span>Approved summary (JSON)</span>
+              <textarea id="summary-json" rows="6" placeholder='{"periodFrom":"2026-08","periodTo":"2026-10", ...}'></textarea>
             </label>
             <div class="calc-inline">
               <label class="field">
-                <span>Requested principal in GHS (optional, steps of 50)</span>
-                <input
-                  id="requested-amount"
-                  type="number"
-                  min="100"
-                  max="5000"
-                  step="50"
-                  placeholder="Blank = tier maximum"
-                />
+                <span>Amount to borrow in GHS, steps of 50</span>
+                <input id="requested-amount" type="number" inputmode="numeric" min="100" max="5000" step="50" placeholder="Leave blank for the tier's most" />
               </label>
-              <button type="submit" class="btn-primary">Calculate initial offer</button>
+              <button type="submit" class="btn-primary">Get a quote</button>
             </div>
           </form>
 
-          <div class="sub-rule"></div>
-
-          <h3 class="sub-heading">Counter-offer check (clamped inside tier)</h3>
+          <h3 class="sub-heading">Try a counter-offer</h3>
           <form id="counter-form" class="counter-grid">
             <label class="field">
-              <span>Principal (GHS)</span>
-              <input id="counter-principal" type="number" min="100" max="5000" step="50" value="1500" required />
+              <span>Amount (GHS)</span>
+              <input id="counter-principal" type="number" inputmode="numeric" min="100" max="5000" step="50" value="1500" required />
             </label>
             <label class="field">
-              <span>Term (weeks)</span>
-              <input id="counter-term" type="number" min="4" max="16" step="4" value="12" required />
+              <span>Weeks</span>
+              <input id="counter-term" type="number" inputmode="numeric" min="4" max="16" step="4" value="12" required />
             </label>
             <label class="field">
-              <span>Round (1-3)</span>
-              <input id="counter-round" type="number" min="1" max="4" value="1" required />
+              <span>Round (1 to 3)</span>
+              <input id="counter-round" type="number" inputmode="numeric" min="1" max="4" value="1" required />
             </label>
-            <button type="submit" class="btn-secondary">Evaluate counter</button>
+            <button type="submit" class="btn-secondary">Check counter-offer</button>
           </form>
 
-          <div class="sub-rule"></div>
-
-          <h3 class="sub-heading">Issue DEMO_OFFER_ONLY letter</h3>
+          <h3 class="sub-heading">Issue a demo offer letter</h3>
           <form id="letter-form" class="letter-row">
-            <input
-              id="borrower-alias"
-              type="text"
-              maxlength="80"
-              placeholder="Borrower alias (e.g. Sample Trader)"
-              required
-            />
-            <button type="submit" class="btn-secondary">Issue demo letter</button>
+            <label class="field">
+              <span>Borrower alias</span>
+              <input id="borrower-alias" type="text" maxlength="80" placeholder="Sample Trader" autocomplete="off" required />
+            </label>
+            <button type="submit" class="btn-secondary">Issue letter</button>
           </form>
           <p id="quote-status" class="status-line" role="status" aria-live="polite"></p>
         </section>
@@ -212,23 +176,16 @@
 
       <aside class="desk-assistant" id="assistant" aria-labelledby="assistant-heading">
         <div class="assistant-head">
-          <div>
-            <h2 id="assistant-heading">Underwriter Assistant</h2>
-            <p id="assistant-status" class="assistant-status" role="status" aria-live="polite">
-              Connecting assistant...
-            </p>
-          </div>
-          <div class="agent-tags" aria-label="Network agents">
-            <span>lender_underwriter</span>
-            <span>offer_clerk</span>
-          </div>
+          <h2 id="assistant-heading">Underwriter assistant</h2>
+          <p id="assistant-status" class="assistant-status" role="status" aria-live="polite">Connecting</p>
+          <p class="agent-tags">Runs two agents: <code>lender_underwriter</code> and <code>offer_clerk</code></p>
         </div>
 
         <div id="agent-app" class="ns-composed-app">
           <div class="ns-slot-header" data-ns-slot="header"></div>
           <div class="ns-slot-settings" data-ns-slot="settings"></div>
           <details class="agents-fold">
-            <summary>Connected agents</summary>
+            <summary>Agents on this page</summary>
             <div class="ns-slot-agents" data-ns-slot="agents"></div>
           </details>
           <div class="ns-slot-chat" data-ns-slot="chat"></div>
@@ -238,8 +195,8 @@
 
     <footer class="desk-footer">
       <div class="footer-inner">
-        <span>Demo Lender (Fictional) &middot; Open Agentic Web Challenge (Apache-2.0)</span>
-        <span>Fictional quotes only &middot; Self-reported unverified summaries &middot; No money moves</span>
+        <span>Demo Lender is fictional and part of the MoMo Proof demo. Open source under Apache-2.0.</span>
+        <span>Summaries are self-reported and not verified.</span>
       </div>
     </footer>
   </body>

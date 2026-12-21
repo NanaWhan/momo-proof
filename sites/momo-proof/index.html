@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>MoMo Proof - Local Cash-Flow Console</title>
-    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    <meta
+      name="description"
+      content="MoMo Proof reads your MTN MoMo statement in your browser and shares only a 10-field cash-flow summary, after you approve it, with a lender's agent."
     />
+    <meta name="theme-color" content="#101215" />
+    <title>MoMo Proof - Prove your cash flow, keep your messages</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="preload" href="fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -18,20 +18,26 @@
       <aside class="vault-rail" aria-label="Workspace navigation">
         <div class="rail-top">
           <div class="brand">
-            <svg class="brand-mark" viewBox="0 0 18 18" width="18" height="18" aria-hidden="true">
-              <rect x="1" y="1" width="16" height="16" rx="4" fill="#10b981" fill-opacity="0.16" stroke="#10b981" stroke-width="1.5" />
-              <path d="M5 11.5V6.5L9 9.5L13 6.5V11.5" fill="none" stroke="#34d399" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+            <svg class="brand-mark" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+              <rect x="1.75" y="5.25" width="16.5" height="9.5" rx="1.75" fill="none" stroke="currentColor" stroke-width="1.5" />
+              <circle cx="10" cy="10" r="2" fill="none" stroke="currentColor" stroke-width="1.5" />
+              <path d="M5 10h.01M15 10h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
             </svg>
             <span class="brand-name">MoMo Proof</span>
           </div>
 
+          <nav class="role-switch" aria-label="Choose a side of the demo">
+            <span class="role is-current" aria-current="page">Borrower</span>
+            <a class="role" href="https://demo-lender-oaw.vercel.app/" target="_blank" rel="noopener noreferrer">Lender</a>
+          </nav>
+
           <nav class="rail-nav" aria-label="Console sections">
             <button type="button" class="nav-item active" data-nav="overview" aria-current="page">
-              <span>Overview</span>
+              <span>Cash flow</span>
             </button>
             <button type="button" class="nav-item" data-nav="import">
-              <span>Local PDF / SMS</span>
-              <span class="nav-count" id="nav-source-state">Empty</span>
+              <span>Import statement</span>
+              <span class="nav-count" id="nav-source-state"></span>
             </button>
             <button type="button" class="nav-item" data-nav="transactions">
               <span>Transactions</span>
@@ -42,82 +48,75 @@
               <span class="nav-count" id="nav-unread-count">0</span>
             </button>
             <button type="button" class="nav-item" data-nav="offer">
-              <span>Offer &amp; Letter</span>
-              <span class="nav-count" id="nav-offer-badge">None</span>
+              <span>Offer</span>
+              <span class="nav-count" id="nav-offer-badge"></span>
             </button>
           </nav>
 
-          <ol class="pipeline" aria-label="Workflow status">
+          <ol class="pipeline" aria-label="Progress">
             <li id="step-1" class="step-item active">
               <span class="step-dot" aria-hidden="true"></span>
-              <span>Local parse</span>
+              <span>Read your statement</span>
             </li>
             <li id="step-2" class="step-item">
               <span class="step-dot" aria-hidden="true"></span>
-              <span>10-field consent</span>
+              <span>Approve the summary</span>
             </li>
             <li id="step-3" class="step-item">
               <span class="step-dot" aria-hidden="true"></span>
-              <span>Demo offer</span>
+              <span>Get an offer</span>
             </li>
           </ol>
         </div>
 
         <footer class="rail-foot">
-          <div class="net-status">
-            <span class="net-dot" aria-hidden="true"></span>
-            <span>NET: 0 REQ &middot; LOCAL ONLY</span>
-          </div>
+          <p class="local-note">Your statement is read inside this tab. Nothing is uploaded.</p>
           <p class="honest-note">
-            <strong>Honest limit:</strong> Self-reported &amp; unverified. Demo Lender (Fictional) is not a bank.
+            Honest limit: the summary is self-reported and not verified. Demo Lender is fictional, not a bank.
           </p>
-          <a
-            class="partner-link"
-            href="https://demo-lender-oaw.vercel.app/"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Demo Lender (Fictional) <span aria-hidden="true">&#8599;</span>
-          </a>
         </footer>
       </aside>
 
       <main class="vault-center">
         <header class="console-bar">
           <div class="bar-title">
-            <h1 id="console-heading">Local Cash-Flow Ledger</h1>
+            <h1 id="console-heading">Cash flow</h1>
             <span id="parse-status" class="bar-status" role="status" aria-live="polite">
-              Ready. Load a local statement or synthetic sample.
+              Load the sample data or import an MTN MoMo statement to begin.
             </span>
           </div>
           <div class="bar-actions">
-            <button type="button" id="open-import" class="btn-secondary">Import PDF / SMS</button>
-            <button type="button" id="load-demo" class="btn-primary">Load Ghana sample</button>
+            <button type="button" id="open-import" class="btn-secondary">Import statement</button>
+            <button type="button" id="load-demo" class="btn-primary">Load sample data</button>
           </div>
         </header>
 
-        <section id="summary-metrics" class="kpi-strip" aria-label="Cash-flow summary metrics"></section>
+        <section id="summary-metrics" class="kpi-strip" aria-label="Cash-flow summary"></section>
 
         <div class="console-body">
-          <section class="view-section view-overview-block" data-section="overview-months" aria-label="Monthly breakdown visual">
+          <section class="view-section view-overview-block" data-section="overview-months" aria-labelledby="months-heading">
             <div class="section-head">
-              <h2>Monthly cash flow</h2>
-              <span id="tx-count-pill" class="mono-meta">0 transactions, 0 unread &middot; private to this tab</span>
+              <h2 id="months-heading">Money in and out by month</h2>
+              <span id="tx-count-pill" class="meta">0 transactions</span>
+            </div>
+            <div class="chart-legend" aria-hidden="true">
+              <span class="key key-in">Money in</span>
+              <span class="key key-out">Money out</span>
             </div>
             <div id="monthly-visual" class="months-grid"></div>
           </section>
 
-          <section class="view-section view-import-block" data-section="import-form" aria-label="Local statement and SMS import">
+          <section class="view-section view-import-block" data-section="import-form" aria-labelledby="import-heading">
             <div class="section-head">
-              <h2>Local PDF &amp; SMS parser</h2>
-              <span class="mono-meta">Zero network upload</span>
+              <h2 id="import-heading">Read a statement in this tab</h2>
+              <span class="meta">Nothing is uploaded</span>
             </div>
             <form id="parse-form" class="import-form">
               <div id="dropzone" class="dropzone">
                 <div class="dropzone-copy">
-                  <label for="statement-file" class="dropzone-label">Drop MTN MoMo PDF or TXT here</label>
-                  <span id="file-status" class="mono-meta" role="status" aria-live="polite">
-                    Parsed in this browser tab only. Raw files never leave this device.
+                  <label for="statement-file" class="dropzone-label">Drop an MTN MoMo PDF or text file here, or choose one</label>
+                  <span id="file-status" class="meta" role="status" aria-live="polite">
+                    The file is read by this page and stays on your device.
                   </span>
                 </div>
                 <input id="statement-file" type="file" accept=".pdf,.txt,.csv" />
@@ -125,90 +124,78 @@
 
               <div class="form-row-3">
                 <label class="field">
-                  <span>From (YYYY-MM)</span>
-                  <input id="period-from" type="text" placeholder="2026-08" />
+                  <span>From month</span>
+                  <input id="period-from" type="text" inputmode="numeric" placeholder="2026-08" />
                 </label>
                 <label class="field">
-                  <span>To (YYYY-MM)</span>
-                  <input id="period-to" type="text" placeholder="2026-10" />
+                  <span>To month</span>
+                  <input id="period-to" type="text" inputmode="numeric" placeholder="2026-10" />
                 </label>
                 <label class="field">
-                  <span>Max weekly payment (GHS)</span>
-                  <input id="weekly-limit" type="number" min="1" step="1" value="200" />
+                  <span>Most you can repay a week (GHS)</span>
+                  <input id="weekly-limit" type="number" inputmode="numeric" min="1" step="1" value="200" />
                 </label>
               </div>
 
               <div class="form-row-2">
                 <label class="field">
                   <span>Statement text</span>
-                  <textarea
-                    id="statement-text"
-                    rows="7"
-                    placeholder="Paste MTN MoMo statement rows here, or upload a PDF above..."
-                  ></textarea>
+                  <textarea id="statement-text" rows="7" placeholder="Statement rows, or text pulled from the PDF"></textarea>
                 </label>
                 <label class="field">
-                  <span>MoMo Boost / transaction SMS</span>
-                  <textarea
-                    id="sms-text"
-                    rows="7"
-                    placeholder="Paste MTN MoMo / Boost SMS messages here..."
-                  ></textarea>
+                  <span>MoMo and Boost SMS</span>
+                  <textarea id="sms-text" rows="7" placeholder="One message per line"></textarea>
                 </label>
               </div>
 
               <div class="form-actions">
-                <button type="submit" class="btn-primary">Parse locally</button>
-                <span class="mono-meta">Unreadable lines are flagged, never guessed.</span>
+                <button type="submit" class="btn-primary">Read statement</button>
+                <span class="meta">Lines it can't read are set aside, never guessed.</span>
               </div>
             </form>
           </section>
 
-          <section class="view-section view-transactions-block" data-section="transactions-table" aria-label="Local transactions">
+          <section class="view-section view-transactions-block" data-section="transactions-table" aria-labelledby="tx-heading">
             <div class="section-head">
-              <h2>Local transactions</h2>
-              <span class="mono-meta">Never leaves this browser tab</span>
+              <h2 id="tx-heading">Transactions</h2>
+              <span class="meta">Kept in this tab, never shared</span>
             </div>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>Date</th>
-                    <th>Kind</th>
-                    <th>Counterparty (Private)</th>
+                    <th>Type</th>
+                    <th>Counterparty</th>
                     <th class="num">Amount (GHS)</th>
                     <th class="num">Fee</th>
-                    <th class="num">Boost</th>
+                    <th class="num">Boost fee</th>
                     <th>Source</th>
                   </tr>
                 </thead>
                 <tbody id="tx-body"></tbody>
               </table>
               <div id="tx-empty" class="empty-inline">
-                <p>No local transactions loaded yet.</p>
-                <div class="empty-actions">
-                  <button type="button" class="btn-primary" data-trigger="demo">Load synthetic Ghana sample</button>
-                  <button type="button" class="btn-secondary" data-trigger="import">Upload MTN MoMo PDF</button>
-                </div>
+                <p>No transactions yet. Load the sample data or import a statement to fill this table.</p>
               </div>
             </div>
           </section>
 
-          <section class="view-section view-monthly-table-block" data-section="monthly-table" aria-label="Monthly ledger totals">
+          <section class="view-section view-monthly-table-block" data-section="monthly-table" aria-labelledby="totals-heading">
             <div class="section-head">
-              <h2>Monthly totals</h2>
-              <span class="mono-meta">Aggregate figures used for summary</span>
+              <h2 id="totals-heading">Monthly totals</h2>
+              <span class="meta">The figures behind the summary</span>
             </div>
             <div class="table-wrap">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>Month</th>
-                    <th class="num">Total In</th>
-                    <th class="num">Total Out</th>
+                    <th class="num">Money in</th>
+                    <th class="num">Money out</th>
                     <th class="num">Fees</th>
-                    <th class="num">Boost Uses</th>
-                    <th>Status</th>
+                    <th class="num">Boost uses</th>
+                    <th>Ended</th>
                   </tr>
                 </thead>
                 <tbody id="monthly-body"></tbody>
@@ -216,54 +203,55 @@
             </div>
           </section>
 
-          <section class="view-section view-unread-block" data-section="unread-list" aria-label="Unread lines">
+          <section class="view-section view-unread-block" data-section="unread-list" aria-labelledby="unread-heading">
             <div class="section-head">
-              <h2>Flagged unread lines</h2>
-              <span class="mono-meta">Excluded from totals, never guessed</span>
+              <h2 id="unread-heading">Lines set aside</h2>
+              <span class="meta">Left out of every total</span>
             </div>
             <ul id="unread-list" class="unread-list"></ul>
           </section>
 
-          <section class="view-section view-offer-block" data-section="offer-letter" aria-label="Demo lender offer">
+          <section class="view-section view-offer-block" data-section="offer-letter" aria-labelledby="offer-heading">
             <div class="section-head">
-              <h2>Offer &amp; letter</h2>
-              <span class="mono-meta">DEMO_OFFER_ONLY &middot; Non-binding</span>
+              <h2 id="offer-heading">Offer from Demo Lender</h2>
+              <span class="meta">Demo only, not binding</span>
             </div>
             <div id="offer-view" class="offer-panel"></div>
           </section>
         </div>
       </main>
 
-      <aside class="vault-right" aria-label="Consent boundary and Advocate assistant">
-        <section class="consent-pane" aria-label="Consent boundary">
+      <aside class="vault-right" aria-label="Shared summary and assistant">
+        <section class="consent-pane" aria-labelledby="consent-heading">
           <div class="pane-head">
-            <h2>Consent Boundary (10 fields)</h2>
-            <span id="consent-badge" class="badge badge-locked">LOCKED</span>
+            <h2 id="consent-heading">What the lender can see</h2>
+            <span id="consent-badge" class="state-label is-locked">Locked</span>
           </div>
-          <pre id="consent-preview" class="json-viewer" aria-label="Approved summary JSON preview"></pre>
+          <div class="slip" id="consent-slip">
+            <p class="slip-edge">Leaves this browser only after you approve</p>
+            <dl id="consent-fields" class="slip-fields"></dl>
+            <details class="slip-json">
+              <summary>Exact data sent</summary>
+              <pre id="consent-preview" class="json-viewer" aria-label="Approved summary as JSON"></pre>
+            </details>
+          </div>
           <div class="consent-actions">
-            <button type="button" id="approve-summary" class="btn-primary" disabled>
-              Approve summary
-            </button>
-            <button type="button" id="revoke-summary" class="btn-danger-outline" disabled>
-              Revoke
-            </button>
+            <button type="button" id="approve-summary" class="btn-primary" disabled>Approve and share</button>
+            <button type="button" id="revoke-summary" class="btn-ghost" disabled>Revoke</button>
           </div>
         </section>
 
-        <section class="agent-pane" aria-label="MoMo Proof Advocate assistant">
+        <section class="agent-pane" aria-labelledby="assistant-heading">
           <div class="pane-head">
-            <h2>Advocate Assistant</h2>
-            <span id="assistant-status" class="agent-status" role="status" aria-live="polite">
-              Connecting...
-            </span>
+            <h2 id="assistant-heading">Assistant</h2>
+            <span id="assistant-status" class="agent-status" role="status" aria-live="polite">Connecting</span>
           </div>
 
           <div id="agent-app" class="ns-composed-app">
             <div class="ns-slot-header" data-ns-slot="header"></div>
             <div class="ns-slot-settings" data-ns-slot="settings"></div>
             <details class="agents-fold">
-              <summary>Connected agents</summary>
+              <summary>Agents on this page</summary>
               <div class="ns-slot-agents" data-ns-slot="agents"></div>
             </details>
             <div class="ns-slot-chat" data-ns-slot="chat"></div>

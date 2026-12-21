@@ -182,7 +182,8 @@ describe("UI helpers, local PDF reader and confirmation dialogs", () => {
       assert.match(html, /data-ns-slot="chat"/);
     }
 
-    assert.match(momoHtml, /Honest limit:/);
-    assert.match(lenderHtml, /FICTIONAL DEMO LENDER/);
+    assert.match(momoHtml, /Honest limit: the summary is self-reported and not verified/);
+    assert.match(lenderHtml, /Fictional lender for a demo. No money moves/);
+    assert.equal(/fonts\.googleapis\.com/.test(momoHtml + lenderHtml), false);
   });
 });

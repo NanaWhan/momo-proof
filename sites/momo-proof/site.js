@@ -30,14 +30,14 @@ export class AssistantMount {
       booted.engine.onConsent = AssistantMount.consent;
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
-        ? "Assistant needs your AI provider key (BYOK). Add it in AI model settings below."
-        : "Assistant connected to this page.";
+        ? "Add your AI key below to chat"
+        : "Ready";
       if (!needsKey) {
         AssistantMount.greet();
       }
       return booted.engine;
     } catch (error) {
-      status.textContent = "The assistant could not load. You can still parse statements and review your summary directly on this page.";
+      status.textContent = "The assistant did not load. Everything else on this page still works.";
       console.error("Assistant startup failed", error);
       return null;
     }

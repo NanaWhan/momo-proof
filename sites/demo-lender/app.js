@@ -38,18 +38,22 @@ export class DemoLenderPage {
     for (const tier of rules.tiers) {
       const row = document.createElement("tr");
       const tierCell = document.createElement("td");
-      tierCell.append(
-        el("span", `Tier ${tier.id}`, `tier-pill tier-${tier.id}`),
-        document.createTextNode(tier.label),
+      const tierWrap = el("span", undefined, "tier-cell");
+      tierWrap.append(el("span", tier.id, "tier-mark"), el("span", tier.label, "tier-label"));
+      tierCell.append(tierWrap);
+      const capCell = document.createElement("td");
+      capCell.append(
+        el("span", `Up to ${formatGhs(tier.absoluteCap)}`, "cap-main"),
+        el("span", `${tier.inflowMultiplier}\u00d7 monthly money in`, "cap-sub"),
       );
       row.append(
         tierCell,
         el("td", formatGhs(tier.minAverageInflow), "num"),
         el("td", `${Math.round(tier.minPositiveRatio * 100)}%`, "num"),
         el("td", String(tier.maxBoostUses), "num"),
-        el("td", `${tier.inflowMultiplier}x (cap ${formatGhs(tier.absoluteCap)})`),
-        el("td", `${tier.allowedTerms.join(", ")} wks`),
-        el("td", `${tier.feeRatePerFourWeeksPercent}% / 4 wks`, "num"),
+        capCell,
+        el("td", `${tier.allowedTerms.join(", ")} wks`, "nowrap"),
+        el("td", `${tier.feeRatePerFourWeeksPercent}% per 4 wks`, "num"),
       );
       ruleBody.append(row);
     }
@@ -79,10 +83,10 @@ export class DemoLenderPage {
         chatInput.dispatchEvent(new Event("input", { bubbles: true }));
         chatInput.focus();
         applyStatus.textContent =
-          "Prefilled the Underwriter Assistant chat. Press Send to trigger the MoMo Proof consent card.";
+          "The request is in the assistant's chat. Press Send, then allow the call to MoMo Proof.";
       } else {
         applyStatus.textContent =
-          "Add your AI provider key in the Underwriter Assistant panel, then ask it to fetch your approved summary from MoMo Proof.";
+          "Add your AI key in the assistant panel, then ask it to fetch your approved summary from MoMo Proof.";
       }
     });
 
@@ -92,7 +96,7 @@ export class DemoLenderPage {
         requestedInput.value = "2000";
         const result = lenderStore.calculateOffer(SAMPLE_APPROVED_SUMMARY, 2000);
         if (result.ok && result.decision.approved) {
-          applyStatus.textContent = `Quoted Tier ${result.decision.offer.tier} sample offer: ${formatGhs(result.decision.offer.principal)} over ${result.decision.offer.termWeeks} weeks.`;
+          applyStatus.textContent = `Sample summary quoted at Tier ${result.decision.offer.tier}: ${formatGhs(result.decision.offer.principal)} over ${result.decision.offer.termWeeks} weeks.`;
           quoteStatus.textContent = applyStatus.textContent;
         }
       });
@@ -146,7 +150,7 @@ export class DemoLenderPage {
       event.preventDefault();
       const state = lenderStore.getState();
       if (!state.latestOffer) {
-        quoteStatus.textContent = "No active offer to turn into a demo offer letter yet.";
+        quoteStatus.textContent = "Get a quote first. The letter is written from the current quote.";
         return;
       }
       const result = lenderStore.issueLetter({
@@ -155,7 +159,7 @@ export class DemoLenderPage {
         expectedVersion: state.version,
       });
       quoteStatus.textContent = result.ok
-        ? "Issued DEMO_OFFER_ONLY letter above. No money moves and nothing is signed."
+        ? "Letter issued above. It is a demo: no money moves and nothing is signed."
         : result.reason;
     });
 
@@ -172,58 +176,68 @@ export class DemoLenderPage {
     offerBox.replaceChildren();
     if (state.latestOffer) {
       const offer = state.latestOffer;
-      const kpi = el("div", undefined, "quote-kpi");
-      kpi.append(
-        el("span", `Tier ${offer.tier} Quote`, `tier-pill tier-${offer.tier}`),
-        el("strong", `${formatGhs(offer.weeklyPayment)} / wk`),
-      );
-      offerBox.append(
-        kpi,
-        el(
-          "p",
-          `Principal ${formatGhs(offer.principal)} (cap ${formatGhs(offer.maxPrincipal)}) over ${offer.termWeeks} weeks`,
-        ),
-        el(
-          "p",
-          `Fee (${offer.feeRatePercent}%): ${formatGhs(offer.totalFee)} | Total repayable: ${formatGhs(offer.totalRepayable)}`,
-          "num-line",
-        ),
-        el("p", `Allowed terms for Tier ${offer.tier}: ${offer.allowedTerms.join(", ")} weeks`, "muted"),
-        el("p", offer.notice, "muted"),
-      );
+      const head = el("div", undefined, "quote-head");
+      head.append(el("span", `Tier ${offer.tier}`, "quote-tier"), el("span", `${offer.termWeeks} weeks`, "quote-term"));
+      const big = el("p", undefined, "quote-figure");
+      big.append(el("strong", formatGhs(offer.weeklyPayment)), el("span", " a week"));
+      const facts = el("dl", undefined, "quote-facts");
+      for (const [k, v] of [
+        ["Amount", `${formatGhs(offer.principal)}`],
+        ["Most for this tier", formatGhs(offer.maxPrincipal)],
+        [`Fee (${offer.feeRatePercent}%)`, formatGhs(offer.totalFee)],
+        ["Total to repay", formatGhs(offer.totalRepayable)],
+        ["Terms allowed", `${offer.allowedTerms.join(", ")} weeks`],
+      ]) {
+        const row = el("div");
+        row.append(el("dt", k), el("dd", v));
+        facts.append(row);
+      }
+      offerBox.append(head, big, facts, el("p", offer.notice, "muted"));
     } else if (state.latestDecision && !state.latestDecision.approved) {
       offerBox.append(
-        el("span", "DECLINED BY RULE TABLE", "pill pill-warn"),
+        el("p", "Declined by the rate card", "quote-declined"),
         el("p", state.latestDecision.reasons.join(" ")),
       );
     } else {
       offerBox.append(
-        el(
-          "p",
-          "No active quote yet. Click Apply with MoMo Proof or Fill sample summary above to test the rule table.",
-          "muted",
-        ),
+        el("p", "No quote yet. Apply with MoMo Proof, or try the sample summary to see how the rate card works.", "muted"),
       );
     }
 
     letterBox.replaceChildren();
+    const sheet = el("article", undefined, state.latestLetter ? "letter" : "letter is-empty");
+    const letterhead = el("header", undefined, "letter-head");
+    letterhead.append(el("span", "Demo Lender", "letter-org"), el("span", "Fictional", "letter-stamp"));
+    sheet.append(letterhead);
     if (state.latestLetter) {
       const letter = state.latestLetter;
-      letterBox.append(
-        el("span", `${letter.status} \u00b7 ${letter.lenderName}`, "pill pill-warn"),
-        el("p", `Issued: ${letter.issuedAt} | Alias: ${letter.borrowerAlias}`),
+      sheet.setAttribute("aria-label", "Demo offer letter");
+      sheet.append(
+        el("p", `Issued ${new Date(letter.issuedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}`, "letter-date"),
+        el("p", `To ${letter.borrowerAlias},`, "letter-salute"),
         el(
           "p",
-          `Tier ${letter.tier} | ${formatGhs(letter.principal)} over ${letter.termWeeks} wks | ${formatGhs(letter.weeklyPayment)}/wk | Total ${formatGhs(letter.totalRepayable)}`,
-          "num-line",
+          `Based on the summary you approved, we offer ${formatGhs(letter.principal)} over ${letter.termWeeks} weeks at Tier ${letter.tier}.`,
+          "letter-body",
         ),
-        el("p", letter.disclaimer, "muted"),
       );
+      const terms = el("dl", undefined, "letter-terms");
+      for (const [k, v] of [
+        ["Weekly payment", formatGhs(letter.weeklyPayment)],
+        ["Total to repay", formatGhs(letter.totalRepayable)],
+        ["Status", letter.status],
+      ]) {
+        const row = el("div");
+        row.append(el("dt", k), el("dd", v));
+        terms.append(row);
+      }
+      sheet.append(terms, el("p", letter.disclaimer, "letter-fine"));
     } else {
-      letterBox.append(
-        el("p", "No demo offer letter issued yet.", "muted"),
+      sheet.append(
+        el("p", "No letter yet. Once a quote is accepted, the letter is written here.", "letter-body muted"),
       );
     }
+    letterBox.append(sheet);
   }
 }
 

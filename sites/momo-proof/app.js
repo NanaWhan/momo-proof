@@ -3,12 +3,41 @@ import { extractTextFromPdfBuffer } from "./pdf-reader.js";
 import { proofStore } from "./state.js";
 
 const VIEW_TITLES = {
-  overview: "Local Cash-Flow Ledger",
-  import: "Local PDF & SMS Parser",
-  transactions: "Local Transaction Ledger",
-  unread: "Flagged Unread Lines",
-  offer: "Offer & Letter",
+  overview: "Cash flow",
+  import: "Import statement",
+  transactions: "Transactions",
+  unread: "Unread lines",
+  offer: "Offer",
 };
+
+const SLIP_FIELDS = [
+  ["periodFrom", "From month"],
+  ["periodTo", "To month"],
+  ["monthCount", "Months covered"],
+  ["averageMonthlyInflow", "Average money in a month"],
+  ["monthsWithIncome", "Months with income"],
+  ["monthsPositive", "Months that ended up"],
+  ["monthsEndedNegative", "Months that ended down"],
+  ["boostUsesTotal", "MoMo Boost uses"],
+  ["unreadCount", "Lines set aside"],
+  ["unverifiedSelfReported", "Verified by a bank"],
+];
+
+function slipValue(key, value) {
+  if (value === undefined || value === null) return "\u2013";
+  if (key === "averageMonthlyInflow") return formatGhs(value);
+  if (key === "unverifiedSelfReported") return value ? "No, self-reported" : "Yes";
+  return String(value);
+}
+
+function renderSlip(list, summary) {
+  list.replaceChildren();
+  for (const [key, label] of SLIP_FIELDS) {
+    const row = el("div", undefined, "slip-row");
+    row.append(el("dt", label), el("dd", slipValue(key, summary ? summary[key] : undefined)));
+    list.append(row);
+  }
+}
 
 function formatGhs(amount) {
   return `GHS ${Number(amount).toLocaleString("en-US", {
@@ -117,7 +146,7 @@ export class MoMoProofPage {
       fromInput.value = DEMO_PERIOD.from;
       toInput.value = DEMO_PERIOD.to;
       weeklyInput.value = String(DEMO_PERIOD.maxWeeklyPayment);
-      fileStatus.textContent = "Loaded synthetic Ghana MoMo sample and Boost SMS locally.";
+      fileStatus.textContent = "Loaded the made-up sample statement and Boost SMS in this tab.";
       MoMoProofPage.runParse(statementInput, smsInput, fromInput, toInput, weeklyInput, parseStatus);
       MoMoProofPage.setView("overview");
     }
@@ -134,15 +163,15 @@ export class MoMoProofPage {
 
     async function handleFile(file) {
       if (!file) return;
-      fileStatus.textContent = `Reading ${file.name} locally in this browser...`;
+      fileStatus.textContent = `Reading ${file.name} in this tab\u2026`;
       try {
         if (file.name.toLowerCase().endsWith(".pdf")) {
           const text = await extractTextFromPdfBuffer(await file.arrayBuffer());
           statementInput.value = text;
-          fileStatus.textContent = `Extracted text from ${file.name} locally. Nothing was uploaded.`;
+          fileStatus.textContent = `Read ${file.name} in this tab. Nothing was uploaded.`;
         } else {
           statementInput.value = await file.text();
-          fileStatus.textContent = `Loaded ${file.name} locally. Nothing was uploaded.`;
+          fileStatus.textContent = `Read ${file.name} in this tab. Nothing was uploaded.`;
         }
       } catch (error) {
         fileStatus.textContent = error.message;
@@ -193,13 +222,13 @@ export class MoMoProofPage {
     approveBtn.addEventListener("click", () => {
       const result = proofStore.approveSummary();
       parseStatus.textContent = result.ok
-        ? "Approved 10-field summary for Demo Lender (Fictional). Raw transactions stay local."
+        ? "Approved. Demo Lender can now read the 10 fields on the right. Your transactions stay here."
         : result.reason;
     });
 
     revokeBtn.addEventListener("click", () => {
       proofStore.revokeApprovedSummary();
-      parseStatus.textContent = "Revoked shared summary. Demo Lender (Fictional) can no longer read it.";
+      parseStatus.textContent = "Revoked. Demo Lender can no longer read your summary.";
     });
 
     proofStore.subscribe(() => MoMoProofPage.render());
@@ -220,7 +249,7 @@ export class MoMoProofPage {
       if (Number.isFinite(weekly) && weekly > 0) {
         proofStore.setMaxWeeklyPayment(weekly);
       }
-      parseStatus.textContent = `Parsed ${state.transactionCount} transactions locally (${state.unreadCount} unread flagged).`;
+      parseStatus.textContent = `Read ${state.transactionCount} transactions in this tab. ${state.unreadCount} ${state.unreadCount === 1 ? "line was" : "lines were"} set aside.`;
       return true;
     } catch (error) {
       parseStatus.textContent = error.message;
@@ -269,12 +298,12 @@ export class MoMoProofPage {
     }
 
     if (navSourceState) {
-      navSourceState.textContent = state.hasLoadedData ? "Loaded" : "Empty";
-      navSourceState.className = state.hasLoadedData ? "nav-count is-ok" : "nav-count";
+      navSourceState.textContent = state.hasLoadedData ? "Done" : "";
+      navSourceState.className = "nav-count";
     }
     if (navTxCount) {
       navTxCount.textContent = String(local.transactions.length);
-      navTxCount.className = local.transactions.length > 0 ? "nav-count is-ok" : "nav-count";
+      navTxCount.className = "nav-count";
     }
     if (navUnreadCount) {
       navUnreadCount.textContent = String(local.unread.length);
@@ -282,13 +311,13 @@ export class MoMoProofPage {
     }
     if (navOfferBadge) {
       if (state.acceptedOffer) {
-        navOfferBadge.textContent = `Tier ${state.acceptedOffer.tier}`;
+        navOfferBadge.textContent = "Accepted";
         navOfferBadge.className = "nav-count is-ok";
       } else if (state.activeOffer) {
         navOfferBadge.textContent = `Tier ${state.activeOffer.tier}`;
-        navOfferBadge.className = "nav-count is-ok";
+        navOfferBadge.className = "nav-count";
       } else {
-        navOfferBadge.textContent = "None";
+        navOfferBadge.textContent = "";
         navOfferBadge.className = "nav-count";
       }
     }
@@ -305,27 +334,27 @@ export class MoMoProofPage {
 
       const cells = [
         {
-          label: "Avg monthly inflow",
+          label: "Money in per month",
           value: formatGhs(state.summary.averageMonthlyInflow),
           sub: `${state.summary.from} to ${state.summary.to}`,
-          tone: "is-emerald",
+          tone: "is-key",
         },
         {
-          label: "Positive months",
+          label: "Months ended up",
           value: `${state.summary.monthsPositive} / ${state.summary.months.length}`,
-          sub: `${negativeCount} ended negative`,
+          sub: `${negativeCount} ended down`,
           tone: "",
         },
         {
           label: "MoMo Boost",
           value: `${boostCount} ${boostCount === 1 ? "use" : "uses"}`,
-          sub: `${formatGhs(totalFees)} total fees`,
-          tone: boostCount > 0 ? "is-amber" : "",
+          sub: `${formatGhs(totalFees)} in fees`,
+          tone: "",
         },
         {
-          label: "Weekly cap",
+          label: "Weekly repayment limit",
           value: `GHS ${formatCompact(weeklyCap)}`,
-          sub: "Borrower limit",
+          sub: "Change it on Import statement",
           tone: "",
           clickable: true,
         },
@@ -360,7 +389,7 @@ export class MoMoProofPage {
           el("td", formatGhs(month.totalOut), "num"),
           el("td", formatGhs(month.fees), "num"),
           el("td", String(month.boostUses), month.boostUses > 0 ? "num amt-boost" : "num"),
-          el("td", month.endedNegative ? "Negative" : "Positive"),
+          el("td", month.endedNegative ? "Down" : "Up"),
         );
         monthlyBody.append(row);
 
@@ -369,10 +398,10 @@ export class MoMoProofPage {
           const top = el("div", undefined, "month-top");
           top.append(el("span", month.month, "month-id"));
           const tagText = month.endedNegative
-            ? "Negative"
+            ? "Ended down"
             : month.boostUses > 0
-              ? `${month.boostUses} Boost`
-              : "Positive";
+              ? `Ended up, ${month.boostUses} Boost`
+              : "Ended up";
           const tagClass = month.endedNegative
             ? "month-tag is-neg"
             : month.boostUses > 0
@@ -397,8 +426,8 @@ export class MoMoProofPage {
 
           const nums = el("div", undefined, "month-nums");
           nums.append(
-            el("span", `+${formatCompact(month.totalIn)}`),
-            el("span", `-${formatCompact(month.totalOut)}`),
+            el("span", `+${formatCompact(month.totalIn)}`, "n-in"),
+            el("span", `\u2212${formatCompact(month.totalOut)}`, "n-out"),
           );
 
           tile.append(top, track, nums);
@@ -407,10 +436,10 @@ export class MoMoProofPage {
       }
     } else {
       const emptyCells = [
-        ["Avg monthly inflow", "GHS 0.00", "Awaiting local statement", "is-muted"],
-        ["Positive months", "0 / 0", "0 ended negative", "is-muted"],
-        ["MoMo Boost", "0 uses", "GHS 0.00 fees", "is-muted"],
-        ["Weekly cap", `GHS ${formatCompact(weeklyCap)}`, "Borrower limit", ""],
+        ["Money in per month", "\u2013", "No statement read yet", "is-muted"],
+        ["Months ended up", "\u2013", "No statement read yet", "is-muted"],
+        ["MoMo Boost", "\u2013", "No statement read yet", "is-muted"],
+        ["Weekly repayment limit", `GHS ${formatCompact(weeklyCap)}`, "Change it on Import statement", ""],
       ];
       for (const [label, value, sub, tone] of emptyCells) {
         const cell = el("div", undefined, "kpi-cell");
@@ -425,14 +454,14 @@ export class MoMoProofPage {
       if (monthlyVisual) {
         const empty = el("div", undefined, "months-empty");
         empty.append(
-          el("p", "Monthly inflow, outflow and Boost bars appear here once a statement is parsed in this tab."),
+          el("p", "Each month's money in and out shows here once a statement is read."),
         );
         monthlyVisual.append(empty);
       }
     }
 
     if (txCountPill) {
-      txCountPill.textContent = `${local.transactions.length} transactions, ${local.unread.length} unread \u00b7 private to this tab`;
+      txCountPill.textContent = `${local.transactions.length} transactions, ${local.unread.length} set aside`;
     }
 
     txBody.replaceChildren();
@@ -442,7 +471,7 @@ export class MoMoProofPage {
       const row = document.createElement("tr");
       const isBoost = Boolean(tx.boostFee);
       const kindTd = document.createElement("td");
-      kindTd.append(el("span", isBoost ? `${tx.kind} + boost` : tx.kind, isBoost ? "kind-chip is-boost" : "kind-chip"));
+      kindTd.append(el("span", isBoost ? `${tx.kind}, Boost` : tx.kind, isBoost ? "kind is-boost" : "kind"));
 
       row.append(
         el("td", tx.at ? tx.at.slice(0, 10) : "Unknown", "mono-cell"),
@@ -454,7 +483,7 @@ export class MoMoProofPage {
           tx.direction === "in" ? "num amt-in" : "num",
         ),
         el("td", formatNum(tx.fee), "num"),
-        el("td", tx.boostFee ? formatNum(tx.boostFee) : "-", tx.boostFee ? "num amt-boost" : "num"),
+        el("td", tx.boostFee ? formatNum(tx.boostFee) : "\u2013", "num"),
         el("td", tx.source, "mono-cell"),
       );
       txBody.append(row);
@@ -462,33 +491,39 @@ export class MoMoProofPage {
 
     unreadList.replaceChildren();
     if (local.unread.length === 0) {
-      unreadList.append(el("li", "No unread lines flagged.", "is-empty"));
+      unreadList.append(el("li", "Every line was read. Nothing was set aside.", "is-empty"));
     } else {
       for (const item of local.unread) {
         unreadList.append(el("li", `${item.reason}: ${item.raw.slice(0, 120)}`));
       }
     }
 
-    approveBtn.disabled = !state.hasLoadedData;
+    const fieldList = document.querySelector("#consent-fields");
+    const slip = document.querySelector("#consent-slip");
+    approveBtn.disabled = !state.hasLoadedData || state.approvedSummary !== null;
     revokeBtn.disabled = state.approvedSummary === null;
     if (state.approvedSummary) {
-      consentBadge.textContent = "APPROVED";
-      consentBadge.className = "badge badge-approved";
-      approveBtn.textContent = "Approved (10 fields)";
+      consentBadge.textContent = "Shared";
+      consentBadge.className = "state-label is-shared";
+      approveBtn.textContent = "Approved";
       renderHighlightedJson(consentPreview, state.approvedSummary);
+      if (fieldList) renderSlip(fieldList, state.approvedSummary);
+      if (slip) slip.dataset.state = "shared";
     } else {
-      consentBadge.textContent = "LOCKED";
-      consentBadge.className = "badge badge-locked";
-      approveBtn.textContent = "Approve summary";
+      consentBadge.textContent = state.hasLoadedData ? "Ready to approve" : "Locked";
+      consentBadge.className = state.hasLoadedData ? "state-label is-ready" : "state-label is-locked";
+      approveBtn.textContent = "Approve and share";
       consentPreview.textContent = state.hasLoadedData
-        ? "// Ready to approve.\n// Click Approve summary to expose only the 10 aggregate fields to Demo Lender (Fictional)."
-        : "// Nothing shared.\n// Load local MoMo data, then approve the 10 aggregate fields before calling Demo Lender.";
+        ? "Nothing sent yet. Approve to send these 10 fields and nothing else."
+        : "Nothing sent. Read a statement first.";
+      if (fieldList) renderSlip(fieldList, null);
+      if (slip) slip.dataset.state = state.hasLoadedData ? "ready" : "locked";
     }
 
     offerBox.replaceChildren();
     if (state.acceptedOffer) {
       const letter = state.acceptedOffer;
-      offerBox.append(el("span", `${letter.status} \u00b7 ${letter.lenderName}`, "badge badge-offer-ok"));
+      offerBox.append(el("p", `Accepted. ${letter.lenderName} issued a demo offer letter for ${letter.borrowerAlias}.`, "offer-lead"));
       const grid = el("div", undefined, "offer-grid");
       const pairs = [
         ["Borrower alias", letter.borrowerAlias],
@@ -496,7 +531,7 @@ export class MoMoProofPage {
         ["Principal", formatGhs(letter.principal)],
         ["Term", `${letter.termWeeks} weeks`],
         ["Weekly payment", formatGhs(letter.weeklyPayment)],
-        ["Total repayable", `${formatGhs(letter.totalRepayable)} (${letter.feeRatePercent}% fee)`],
+        ["Total to repay", `${formatGhs(letter.totalRepayable)} (${letter.feeRatePercent}% fee)`],
       ];
       for (const [k, v] of pairs) {
         const kv = el("div", undefined, "offer-kv");
@@ -506,13 +541,13 @@ export class MoMoProofPage {
       offerBox.append(grid, el("p", letter.disclaimer));
     } else if (state.activeOffer) {
       const offer = state.activeOffer;
-      offerBox.append(el("span", `ACTIVE QUOTE \u00b7 ${offer.lenderName} (Tier ${offer.tier})`, "badge badge-offer-ok"));
+      offerBox.append(el("p", `Quote from ${offer.lenderName}, Tier ${offer.tier}. Not accepted yet.`, "offer-lead"));
       const grid = el("div", undefined, "offer-grid");
       const pairs = [
         ["Principal", formatGhs(offer.principal)],
         ["Term", `${offer.termWeeks} weeks`],
         ["Weekly payment", formatGhs(offer.weeklyPayment)],
-        ["Total repayable", formatGhs(offer.totalRepayable)],
+        ["Total to repay", formatGhs(offer.totalRepayable)],
       ];
       for (const [k, v] of pairs) {
         const kv = el("div", undefined, "offer-kv");
@@ -524,7 +559,7 @@ export class MoMoProofPage {
       offerBox.append(
         el(
           "p",
-          "No loan offer yet. Approve your 10-field summary in the Consent Boundary panel, then ask the Advocate Assistant to request a quote from Demo Lender (Fictional).",
+          "No offer yet. Approve your summary on the right, then ask the assistant to get a quote from Demo Lender.",
         ),
       );
     }
