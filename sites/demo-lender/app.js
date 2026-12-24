@@ -68,7 +68,6 @@ export class DemoLenderPage {
     const counterForm = document.querySelector("#counter-form");
     const counterPrincipal = document.querySelector("#counter-principal");
     const counterTerm = document.querySelector("#counter-term");
-    const counterRound = document.querySelector("#counter-round");
     const letterForm = document.querySelector("#letter-form");
     const aliasInput = document.querySelector("#borrower-alias");
 
@@ -128,14 +127,10 @@ export class DemoLenderPage {
         quoteStatus.textContent = "Calculate an initial offer from an approved summary first.";
         return;
       }
-      const result = lenderStore.evaluateCounter(
-        state.latestSummary,
-        {
-          principal: Number(counterPrincipal.value),
-          termWeeks: Number(counterTerm.value),
-        },
-        Number(counterRound.value),
-      );
+      const result = lenderStore.evaluateCounter(state.latestSummary, {
+        principal: Number(counterPrincipal.value),
+        termWeeks: Number(counterTerm.value),
+      });
       if (!result.ok) {
         quoteStatus.textContent = result.reason;
         return;
@@ -172,6 +167,14 @@ export class DemoLenderPage {
     const offerBox = document.querySelector("#lender-offer-view");
     const letterBox = document.querySelector("#lender-letter-view");
     if (!offerBox || !letterBox) return;
+
+    const roundsLeft = document.querySelector("#counter-rounds-left");
+    if (roundsLeft) {
+      roundsLeft.textContent =
+        state.roundsLeft === 0
+          ? "No rounds left for this summary. The last quote stands."
+          : `${state.roundsLeft} of ${state.rules.maxNegotiationRounds} rounds left for this summary.`;
+    }
 
     offerBox.replaceChildren();
     if (state.latestOffer) {

@@ -1013,6 +1013,15 @@ button:disabled {
   color: var(--ink-2);
 }
 
+.slip[data-state="ready"] {
+  outline: 1.5px dashed var(--warn);
+  outline-offset: 3px;
+}
+
+.slip[data-state="ready"] .slip-edge {
+  color: var(--ink);
+}
+
 .slip[data-state="shared"] .slip-edge {
   color: var(--ink);
 }

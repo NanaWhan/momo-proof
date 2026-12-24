@@ -27,6 +27,8 @@ export type LenderCounterResponse =
   | { status: "countered_within_table"; offer: LoanOffer; reason: string }
   | { status: "declined"; reasons: string[] };
 
+export type OfferRuleCheck = { ok: true; offer: LoanOffer } | { ok: false; reason: string };
+
 export interface OfferLetter {
   status: "DEMO_OFFER_ONLY";
   lenderName: string;
@@ -109,6 +111,66 @@ export function evaluateOfferForBorrower(
     decision: "walk_away",
     reason: `Even the minimum loan of GHS ${MIN_PRINCIPAL_GHS} over ${longestTerm} weeks exceeds your GHS ${maxWeeklyPayment} weekly limit.`,
   };
+}
+
+export function sameOfferTerms(left: LoanOffer, right: LoanOffer): boolean {
+  return (
+    left.tier === right.tier &&
+    left.principal === right.principal &&
+    left.termWeeks === right.termWeeks &&
+    Math.abs(left.feeRatePercent - right.feeRatePercent) <= 0.001 &&
+    Math.abs(left.totalFee - right.totalFee) <= 0.001 &&
+    Math.abs(left.totalRepayable - right.totalRepayable) <= 0.001 &&
+    Math.abs(left.weeklyPayment - right.weeklyPayment) <= 0.001
+  );
+}
+
+export function checkOfferAgainstRules(
+  summary: SharedProofSummary,
+  offer: LoanOffer,
+): OfferRuleCheck {
+  const eligibility = resolveTierAllowance(summary);
+  if (!eligibility.eligible) {
+    return {
+      ok: false,
+      reason: `Demo Lender's rate card has no offer for this summary. ${eligibility.reasons.join(" ")}`,
+    };
+  }
+
+  const { tier, maxPrincipal } = eligibility.allowance;
+  if (offer.tier !== tier.id) {
+    return {
+      ok: false,
+      reason: `The approved summary is Tier ${tier.id}, not Tier ${offer.tier}, on Demo Lender's rate card.`,
+    };
+  }
+  if (!(offer.principal >= MIN_PRINCIPAL_GHS && offer.principal <= maxPrincipal)) {
+    return {
+      ok: false,
+      reason: `GHS ${offer.principal} is outside the GHS ${MIN_PRINCIPAL_GHS} to GHS ${maxPrincipal} that Tier ${tier.id} allows for this summary.`,
+    };
+  }
+  if (offer.principal % PRINCIPAL_STEP_GHS !== 0) {
+    return {
+      ok: false,
+      reason: `GHS ${offer.principal} is not an amount Demo Lender lends. Amounts go in steps of GHS ${PRINCIPAL_STEP_GHS}.`,
+    };
+  }
+  if (!tier.allowedTerms.includes(offer.termWeeks)) {
+    return {
+      ok: false,
+      reason: `${offer.termWeeks} weeks is not a term on the rate card. Tier ${tier.id} allows ${tier.allowedTerms.join(", ")} weeks.`,
+    };
+  }
+
+  const priced = priceOffer(tier, offer.principal, offer.termWeeks, maxPrincipal);
+  if (!sameOfferTerms(priced, offer)) {
+    return {
+      ok: false,
+      reason: `Offer does not match Demo Lender's rate card. GHS ${priced.principal} over ${priced.termWeeks} weeks at Tier ${tier.id} has a ${priced.feeRatePercent}% fee of GHS ${priced.totalFee}, GHS ${priced.totalRepayable} to repay in total and GHS ${priced.weeklyPayment} a week.`,
+    };
+  }
+  return { ok: true, offer: priced };
 }
 
 export function evaluateCounterOffer(

@@ -17,8 +17,8 @@ Millions of people in Ghana earn and spend through MTN Mobile Money (MoMo) and h
 
 This project runs **two independent Open Agentic Web sites on two separate origins**, each with its own browser-hosted agent network:
 
-1. **MoMo Proof** (borrower site, `sites/momo-proof/`): parses an MTN MoMo statement PDF (or pasted text) and optional MoMo SMS locally in the browser tab, merges MoMo Boost overdraft fees by transaction ID, flags unreadable lines without guessing, and lets the borrower review and approve **only 10 aggregate cash-flow fields** (`SharedProofSummary`). Raw SMS, transaction rows, phone numbers, and counterparty names never leave the tab.
-2. **Demo Lender (Fictional)** (peer site, `sites/demo-lender/`): a clearly labelled fictional micro-lender that quotes deterministic GHS offers from a published 3-tier rule table, negotiates counter-offers strictly within tier caps (max 3 rounds), and produces a `DEMO_OFFER_ONLY` offer letter. No money moves and nothing is signed.
+1. **MoMo Proof** (borrower site, `sites/momo-proof/`): parses an MTN MoMo statement PDF (or pasted text) and optional MoMo SMS locally in the browser tab, merges MoMo Boost overdraft fees by transaction ID, flags unreadable lines without guessing, and lets the borrower review and approve **only 10 aggregate cash-flow fields** (`SharedProofSummary`). Raw SMS, transaction rows, monthly totals, phone numbers, and counterparty names never leave the tab. The 10 fields leave only after approval: to Demo Lender, and to the AI provider the visitor picked, which also gets the weekly limit. Before approval the page's own assistant can't read any figure either.
+2. **Demo Lender (Fictional)** (peer site, `sites/demo-lender/`): a clearly labelled fictional micro-lender that quotes deterministic GHS offers from a published 3-tier rule table, negotiates counter-offers strictly within tier caps (max 3 rounds per summary in a browser tab, counted by the site and not by the caller), and produces a `DEMO_OFFER_ONLY` offer letter. No money moves and nothing is signed.
 
 ### Why agents
 
@@ -43,7 +43,7 @@ Core pure-TypeScript domain library (`src/`, zero runtime dependencies):
 - `src/summary.ts`: exact monthly and overall cash-flow aggregation (integer-cents math).
 - `src/consent.ts`: `buildSharedSummary` and `validateSharedSummary` allowlist (strictly 10 aggregate fields + `unverifiedSelfReported: true`; rejects raw or extra keys).
 - `src/lender.ts`: deterministic published `LENDER_RULE_TABLE` (Tiers A, B, C), integer-pesewa pricing, and explicit decline reasons.
-- `src/negotiation.ts`: borrower weekly-limit evaluator, bounded lender counter-offer evaluator (3-round cap), and `DEMO_OFFER_ONLY` offer letter builder.
+- `src/negotiation.ts`: borrower weekly-limit evaluator, `checkOfferAgainstRules` (re-prices any offer from the rate card before MoMo Proof shows or accepts it), bounded lender counter-offer evaluator (3-round cap), and `DEMO_OFFER_ONLY` offer letter builder.
 
 Each site ships an unchanged copy of the Open Agentic Web browser runtime (`runtime/`), zero third-party CDN scripts, and `peer_policy.mode: "closed"` with exact `allowed_peers`.
 
@@ -79,8 +79,8 @@ Each site ships an unchanged copy of the Open Agentic Web browser runtime (`runt
    ```
 
 4. Open `http://127.0.0.1:8080/` (MoMo Proof) and `http://localhost:8081/` (Demo Lender).
-5. On MoMo Proof, click **Load synthetic Ghana MoMo sample** (no personal data needed), confirm zero outgoing network requests in DevTools, then click **Approve summary for Demo Lender**.
-6. Add your BYOK key under **AI model settings (BYOK)** and ask the assistant to request an offer from Demo Lender (Fictional) or apply from Demo Lender's page.
+5. On MoMo Proof, click **Load sample data** (no personal data needed), confirm zero outgoing network requests in DevTools, check the 10 numbers under **What the lender can see** (marked "Not shared yet"), then click **Approve and share**.
+6. Add your BYOK key under **AI model settings** and ask the assistant to request an offer from Demo Lender (Fictional) or apply from Demo Lender's page.
 
 ## Deploying to two public HTTPS origins
 
@@ -106,7 +106,7 @@ Before hosting on two public HTTPS origins (for example, GitHub Pages and Vercel
 | Script | What it runs |
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` across `src/` and `test/` |
-| `npm test` | `node --test` (47 tests across 9 suites) |
+| `npm test` | `node --test` (74 tests across 15 suites) |
 | `npm run build:sites` | Compiles `src/*.ts` to browser ESM `lib/` and runs upstream `build_network.mjs` on both sites |
 | `npm run check:sites` | Runs upstream `build_network.mjs --check` on both sites (fails if any generated file drifts) |
 

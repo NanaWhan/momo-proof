@@ -1,6 +1,10 @@
 import { buildSharedSummary, validateSharedSummary } from "./lib/consent.js";
 import { mergeSources } from "./lib/merge.js";
-import { evaluateOfferForBorrower, issueOfferLetter } from "./lib/negotiation.js";
+import {
+  checkOfferAgainstRules,
+  evaluateOfferForBorrower,
+  issueOfferLetter,
+} from "./lib/negotiation.js";
 import { parseSms } from "./lib/sms.js";
 import { parseStatement } from "./lib/statement.js";
 import { summarise } from "./lib/summary.js";
@@ -9,6 +13,25 @@ export const APPROVED_SUMMARY_STORAGE_KEY = "momo-proof-approved-summary-v1";
 export const DEMO_LENDER_URL = "https://demo-lender-oaw.vercel.app/";
 export const HONEST_LIMIT_NOTICE =
   "Self-reported and unverified: Demo Lender cannot cryptographically verify that uploaded statements or SMS are genuine. A real system requires a signed provider statement or open data-sharing API.";
+
+const APPROVE_FIRST =
+  "The visitor has not approved a cash-flow summary yet. Ask them to check the numbers under What the lender can see and press Approve and share.";
+const LOAD_FIRST =
+  "No statement is loaded. Ask the visitor to load the sample data or import an MTN MoMo statement, then press Approve and share.";
+
+export function formatLenderSummaryLine(summary) {
+  return [
+    `${summary.periodFrom}..${summary.periodTo}`,
+    `${summary.monthCount}mo`,
+    `avg=${summary.averageMonthlyInflow}`,
+    `pos=${summary.monthsPositive}`,
+    `inc=${summary.monthsWithIncome}`,
+    `neg=${summary.monthsEndedNegative}`,
+    `boost=${summary.boostUsesTotal}`,
+    `unread=${summary.unreadCount}`,
+    "unverified=true",
+  ].join(" ");
+}
 
 function readApprovedFromStorage() {
   if (typeof globalThis.localStorage === "undefined") {
@@ -45,12 +68,35 @@ export function createProofStore() {
   let activeOffer = null;
   let acceptedOffer = null;
   let version = 0;
+  let withdrawals = 0;
+  let wasRevoked = false;
   const listeners = new Set();
 
   function notify() {
     for (const listener of listeners) {
       listener();
     }
+  }
+
+  function clearApproval() {
+    if (approvedSummary !== null) {
+      withdrawals += 1;
+      wasRevoked = true;
+    }
+    approvedSummary = null;
+  }
+
+  function syncApproval() {
+    if (typeof globalThis.localStorage === "undefined") {
+      return;
+    }
+    const stored = readApprovedFromStorage();
+    if (JSON.stringify(stored) === JSON.stringify(approvedSummary)) {
+      return;
+    }
+    clearApproval();
+    approvedSummary = stored;
+    version += 1;
   }
 
   return {
@@ -69,7 +115,8 @@ export function createProofStore() {
         to,
         unreadCount: unread.length,
       });
-      approvedSummary = null;
+      clearApproval();
+      wasRevoked = false;
       writeApprovedToStorage(null);
       activeOffer = null;
       acceptedOffer = null;
@@ -93,11 +140,21 @@ export function createProofStore() {
     },
 
     revokeApprovedSummary() {
-      approvedSummary = null;
+      clearApproval();
       writeApprovedToStorage(null);
       version += 1;
       notify();
       return { ok: true, version };
+    },
+
+    refreshApproval() {
+      syncApproval();
+      notify();
+    },
+
+    getWithdrawals() {
+      syncApproval();
+      return withdrawals;
     },
 
     setMaxWeeklyPayment(amount) {
@@ -111,8 +168,8 @@ export function createProofStore() {
     },
 
     getApprovedSummary() {
-      const current = approvedSummary ?? readApprovedFromStorage();
-      if (current === null) {
+      syncApproval();
+      if (approvedSummary === null) {
         return {
           ok: false,
           reason:
@@ -121,11 +178,15 @@ export function createProofStore() {
       }
       return {
         ok: true,
-        summary: validateSharedSummary(current),
+        summary: validateSharedSummary(approvedSummary),
       };
     },
 
     evaluateOffer(offer, limitOverride) {
+      syncApproval();
+      if (approvedSummary === null) {
+        return { ok: false, reason: APPROVE_FIRST };
+      }
       const limit = limitOverride ?? maxWeeklyPayment;
       if (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0) {
         return {
@@ -133,9 +194,19 @@ export function createProofStore() {
           reason: "Set a positive weekly repayment limit in GHS before evaluating an offer.",
         };
       }
+      if (maxWeeklyPayment !== null && limit > maxWeeklyPayment) {
+        return {
+          ok: false,
+          reason: `The visitor's weekly limit on this page is GHS ${maxWeeklyPayment}. They can raise it under Import statement.`,
+        };
+      }
       try {
-        const evaluation = evaluateOfferForBorrower(offer, limit);
-        activeOffer = offer;
+        const check = checkOfferAgainstRules(approvedSummary, offer);
+        if (!check.ok) {
+          return check;
+        }
+        const evaluation = evaluateOfferForBorrower(check.offer, limit);
+        activeOffer = check.offer;
         notify();
         return {
           ok: true,
@@ -147,6 +218,10 @@ export function createProofStore() {
     },
 
     checkAcceptOffer({ offer, borrowerAlias, expectedVersion }) {
+      syncApproval();
+      if (approvedSummary === null) {
+        return { ok: false, reason: APPROVE_FIRST };
+      }
       if (expectedVersion !== version) {
         return {
           ok: false,
@@ -178,7 +253,23 @@ export function createProofStore() {
           reason: `Offer math mismatch: expected totalRepayable GHS ${expectedTotal.toFixed(2)} and weeklyPayment GHS ${expectedWeekly.toFixed(2)} for principal GHS ${offer.principal} + fee GHS ${offer.totalFee} over ${offer.termWeeks} weeks.`,
         };
       }
-      return { ok: true, offer, borrowerAlias: String(borrowerAlias).trim() };
+      const check = checkOfferAgainstRules(approvedSummary, offer);
+      if (!check.ok) {
+        return check;
+      }
+      if (maxWeeklyPayment === null) {
+        return {
+          ok: false,
+          reason: "No weekly repayment limit is saved. Ask the visitor to set it under Import statement first.",
+        };
+      }
+      if (check.offer.weeklyPayment > maxWeeklyPayment) {
+        return {
+          ok: false,
+          reason: `GHS ${check.offer.weeklyPayment} a week is over your GHS ${maxWeeklyPayment} weekly limit. Ask for a longer term or a smaller amount, or raise the limit under Import statement.`,
+        };
+      }
+      return { ok: true, offer: check.offer, borrowerAlias: String(borrowerAlias).trim() };
     },
 
     acceptOffer({ offer, borrowerAlias, expectedVersion, issuedAt }) {
@@ -188,11 +279,11 @@ export function createProofStore() {
       }
       try {
         const letter = issueOfferLetter(
-          offer,
-          borrowerAlias,
+          check.offer,
+          check.borrowerAlias,
           issuedAt ?? new Date().toISOString(),
         );
-        activeOffer = offer;
+        activeOffer = check.offer;
         acceptedOffer = letter;
         version += 1;
         notify();
@@ -207,10 +298,37 @@ export function createProofStore() {
         transactions: transactions.map((tx) => ({ ...tx })),
         unread: unread.map((item) => ({ ...item })),
         activeOffer,
+        sharePreview: summary === null ? null : buildSharedSummary(summary),
+        wasRevoked,
+      };
+    },
+
+    getAssistantView() {
+      syncApproval();
+      const approved = approvedSummary !== null;
+      return {
+        version,
+        hasLoadedData: summary !== null,
+        approved,
+        nextStep: approved
+          ? "The visitor approved these 10 numbers for sharing."
+          : summary === null
+            ? LOAD_FIRST
+            : APPROVE_FIRST,
+        approvedSummary,
+        lenderSummaryLine: approved ? formatLenderSummaryLine(approvedSummary) : null,
+        maxWeeklyPayment: approved ? maxWeeklyPayment : null,
+        activeOffer: approved ? activeOffer : null,
+        acceptedOffer: approved ? acceptedOffer : null,
+        partnerLinks: {
+          demoLender: DEMO_LENDER_URL,
+        },
+        honestLimitNotice: HONEST_LIMIT_NOTICE,
       };
     },
 
     getState() {
+      syncApproval();
       return {
         version,
         hasLoadedData: summary !== null,

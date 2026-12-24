@@ -2,7 +2,7 @@ import { proofStore } from "./state.js";
 
 export class AssistantMount {
   static GREETING =
-    "I can read your local MoMo summary, explain unread lines, ask Demo Lender (Fictional) for a quote using only your approved aggregate summary, and compare weekly repayments against your budget.";
+    "I can't see your statement. Once you press Approve and share, I can read those 10 numbers, explain them, ask Demo Lender (Fictional) for a quote and check the weekly payment against your limit.";
 
   static DIALOGS = {
     accept_offer: {
@@ -28,6 +28,7 @@ export class AssistantMount {
       booted.engine.onActionConfirm = AssistantMount.review;
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
+      AssistantMount.forgetAfterRevoke(booted.engine);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
         ? "Add your AI key below to chat"
@@ -41,6 +42,19 @@ export class AssistantMount {
       console.error("Assistant startup failed", error);
       return null;
     }
+  }
+
+  static forgetAfterRevoke(engine, store = proofStore) {
+    const runTurn = engine.runTurn;
+    let seen = store.getWithdrawals();
+    engine.runTurn = function (...args) {
+      const withdrawals = store.getWithdrawals();
+      if (withdrawals !== seen) {
+        seen = withdrawals;
+        engine.resetHistory();
+      }
+      return runTurn.apply(engine, args);
+    };
   }
 
   static needsKey(engine) {

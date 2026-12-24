@@ -5,9 +5,11 @@ import {
   DEMO_LENDER_NAME,
   DEMO_OFFER_NOTICE,
   makeInitialOffer,
+  type LoanOffer,
 } from "../src/lender.ts";
 import {
   MAX_NEGOTIATION_ROUNDS,
+  checkOfferAgainstRules,
   evaluateCounterOffer,
   evaluateOfferForBorrower,
   issueOfferLetter,
@@ -32,6 +34,37 @@ function makeShared(overrides: Partial<SharedProofSummary> = {}): SharedProofSum
 }
 
 describe("borrower and lender negotiation", () => {
+  it("passes every offer Demo Lender can make and refuses each one with a changed figure", () => {
+    let checked = 0;
+    for (const averageMonthlyInflow of [500, 833.33, 1200, 1999.99, 2500, 2833.33, 9000]) {
+      const summary = makeShared({ averageMonthlyInflow });
+      for (let principal = 100; principal <= 5000; principal += 350) {
+        for (const termWeeks of [4, 8, 12, 16]) {
+          const reply = evaluateCounterOffer(summary, { principal, termWeeks });
+          assert.notEqual(reply.status, "declined");
+          if (reply.status === "declined") continue;
+          assert.deepEqual(checkOfferAgainstRules(summary, reply.offer), { ok: true, offer: reply.offer });
+          for (const field of ["feeRatePercent", "totalFee", "totalRepayable", "weeklyPayment"] as const) {
+            const changed: LoanOffer = { ...reply.offer, [field]: reply.offer[field] - 0.01 };
+            assert.equal(checkOfferAgainstRules(summary, changed).ok, false, field);
+          }
+          checked += 1;
+        }
+      }
+    }
+    assert.equal(checked, 7 * 15 * 4);
+  });
+
+  it("refuses any offer for a summary the rate card declines", () => {
+    const decision = makeInitialOffer(makeShared(), 1000);
+    assert.equal(decision.approved, true);
+    if (!decision.approved) return;
+    const check = checkOfferAgainstRules(makeShared({ averageMonthlyInflow: 200 }), decision.offer);
+    assert.equal(check.ok, false);
+    if (check.ok) return;
+    assert.match(check.reason, /no offer for this summary.*GHS 500/);
+  });
+
   it("accepts an initial offer when the weekly payment fits the borrower limit", () => {
     const decision = makeInitialOffer(makeShared(), 1000);
     assert.equal(decision.approved, true);

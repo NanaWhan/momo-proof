@@ -1,6 +1,6 @@
 import { DEMO_PERIOD, DEMO_SMS_TEXT, DEMO_STATEMENT_TEXT } from "./demo-sample.js";
 import { extractTextFromPdfBuffer } from "./pdf-reader.js";
-import { proofStore } from "./state.js";
+import { APPROVED_SUMMARY_STORAGE_KEY, proofStore } from "./state.js";
 
 const VIEW_TITLES = {
   overview: "Cash flow",
@@ -212,23 +212,33 @@ export class MoMoProofPage {
       if (ok) MoMoProofPage.setView("overview");
     });
 
-    weeklyInput.addEventListener("change", () => {
+    function saveWeeklyLimit() {
       const value = Number(weeklyInput.value);
       if (Number.isFinite(value) && value > 0) {
         proofStore.setMaxWeeklyPayment(value);
       }
-    });
+    }
+
+    weeklyInput.addEventListener("change", saveWeeklyLimit);
+    saveWeeklyLimit();
 
     approveBtn.addEventListener("click", () => {
       const result = proofStore.approveSummary();
       parseStatus.textContent = result.ok
-        ? "Approved. Demo Lender can now read the 10 fields on the right. Your transactions stay here."
+        ? "Approved. Demo Lender and the assistant's AI provider can now read these 10 numbers. Your transactions stay here."
         : result.reason;
     });
 
     revokeBtn.addEventListener("click", () => {
       proofStore.revokeApprovedSummary();
-      parseStatus.textContent = "Revoked. Demo Lender can no longer read your summary.";
+      parseStatus.textContent =
+        "Revoked. No new reads, and the assistant forgets this chat. Anything already sent can't be taken back.";
+    });
+
+    window.addEventListener("storage", (event) => {
+      if (event.key === null || event.key === APPROVED_SUMMARY_STORAGE_KEY) {
+        proofStore.refreshApproval();
+      }
     });
 
     proofStore.subscribe(() => MoMoProofPage.render());
@@ -500,6 +510,7 @@ export class MoMoProofPage {
 
     const fieldList = document.querySelector("#consent-fields");
     const slip = document.querySelector("#consent-slip");
+    const edge = document.querySelector("#consent-edge");
     approveBtn.disabled = !state.hasLoadedData || state.approvedSummary !== null;
     revokeBtn.disabled = state.approvedSummary === null;
     if (state.approvedSummary) {
@@ -509,15 +520,29 @@ export class MoMoProofPage {
       renderHighlightedJson(consentPreview, state.approvedSummary);
       if (fieldList) renderSlip(fieldList, state.approvedSummary);
       if (slip) slip.dataset.state = "shared";
+      if (edge) edge.textContent = "Demo Lender can read these. The assistant's AI provider gets them too, with your weekly limit.";
     } else {
-      consentBadge.textContent = state.hasLoadedData ? "Ready to approve" : "Locked";
+      consentBadge.textContent = state.hasLoadedData
+        ? local.wasRevoked
+          ? "Revoked"
+          : "Not shared yet"
+        : "Locked";
       consentBadge.className = state.hasLoadedData ? "state-label is-ready" : "state-label is-locked";
       approveBtn.textContent = "Approve and share";
-      consentPreview.textContent = state.hasLoadedData
-        ? "Nothing sent yet. Approve to send these 10 fields and nothing else."
-        : "Nothing sent. Read a statement first.";
-      if (fieldList) renderSlip(fieldList, null);
+      if (local.sharePreview) {
+        renderHighlightedJson(consentPreview, local.sharePreview);
+      } else {
+        consentPreview.textContent = "Nothing to share. Read a statement first.";
+      }
+      if (fieldList) renderSlip(fieldList, local.sharePreview);
       if (slip) slip.dataset.state = state.hasLoadedData ? "ready" : "locked";
+      if (edge) {
+        edge.textContent = state.hasLoadedData
+          ? local.wasRevoked
+            ? "Not shared now. Anything already sent can't be taken back."
+            : "Not shared yet. Only you can see these until you approve."
+          : "These 10 numbers leave this browser only after you approve.";
+      }
     }
 
     offerBox.replaceChildren();

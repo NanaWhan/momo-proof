@@ -42,7 +42,7 @@ export function registerActions(actions, store = proofStore) {
   actions.register({
     name: "get_proof_state",
     description:
-      "Read local MoMo Proof state: version, transaction count, unread line reasons, code-computed cash-flow summary, approved shareable summary, weekly payment limit, accepted demo offer, Demo Lender link and honest limit notice. Never returns raw SMS text or counterparty names.",
+      "Read MoMo Proof state: version, whether a statement is loaded, whether the visitor approved sharing, the next step, Demo Lender link and honest limit notice. Only after approval, also the 10 approved summary fields, the ready-made lenderSummaryLine, the weekly payment limit and demo offers. Never returns transactions, monthly totals, unread lines, SMS text or counterparty names.",
     effect: "read",
     availability: "local-only",
     inputSchema: {
@@ -51,7 +51,7 @@ export function registerActions(actions, store = proofStore) {
       additionalProperties: false,
     },
     execute() {
-      return store.getState();
+      return store.getAssistantView();
     },
   });
 
@@ -74,7 +74,7 @@ export function registerActions(actions, store = proofStore) {
   actions.register({
     name: "evaluate_borrower_offer",
     description:
-      "Compare a Demo Lender offer against the borrower's maximum weekly payment in GHS. Returns accept, a rule-bounded counter proposal, or walk_away.",
+      "Check a Demo Lender offer against the published rate card and the approved summary, then compare it with the borrower's maximum weekly payment in GHS. Returns accept, a rule-bounded counter proposal, or walk_away. Refuses until the visitor approves a summary.",
     effect: "read",
     availability: "local-only",
     inputSchema: {
@@ -86,7 +86,8 @@ export function registerActions(actions, store = proofStore) {
         maxWeeklyPayment: {
           type: "number",
           minimum: 1,
-          description: "Maximum weekly repayment the borrower can afford in GHS.",
+          description:
+            "Maximum weekly repayment in GHS, from maxWeeklyPayment in website_get_proof_state. It cannot be above the limit saved on the page.",
         },
       },
     },
@@ -98,7 +99,7 @@ export function registerActions(actions, store = proofStore) {
   actions.register({
     name: "accept_offer",
     description:
-      "Record the borrower's acceptance of a fictional demo offer and generate a DEMO_OFFER_ONLY letter. Requires the current version from website_get_proof_state. The browser asks the visitor to confirm first. No money moves and nothing is signed.",
+      "Record the borrower's acceptance of a fictional demo offer and generate a DEMO_OFFER_ONLY letter. Requires an approved summary, the current version from website_get_proof_state, terms that match the published rate card, and a weekly payment within the visitor's saved limit. The browser asks the visitor to confirm first. No money moves and nothing is signed.",
     effect: "irreversible",
     availability: "local-only",
     inputSchema: {

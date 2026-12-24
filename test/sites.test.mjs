@@ -276,7 +276,6 @@ describe("published agent networks and manifests", () => {
         summary: sharedResult.summary,
         principal: evalOffer.evaluation.proposal.principal,
         termWeeks: evalOffer.evaluation.proposal.termWeeks,
-        round: 1,
       },
     );
     assert.equal(counterReply.ok, true);
@@ -307,6 +306,15 @@ describe("published agent networks and manifests", () => {
       { register: (def) => lenderSiteRegistry.register(lenderScope, def) },
       lenderStore,
     );
+    await runAction(lenderSiteRegistry, lenderScope, "calculate_loan_offer", {
+      summary: sharedResult.summary,
+      requestedAmount: 2000,
+    });
+    await runAction(lenderSiteRegistry, lenderScope, "evaluate_counter_offer", {
+      summary: sharedResult.summary,
+      principal: 2000,
+      termWeeks: 12,
+    });
     const staleLetter = await runAction(lenderSiteRegistry, lenderScope, "issue_offer_letter", {
       offer: counterReply.response.offer,
       borrowerAlias: "Sample Trader",

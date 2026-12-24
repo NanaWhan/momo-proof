@@ -112,7 +112,7 @@ export function registerActions(actions, store = lenderStore) {
   actions.register({
     name: "evaluate_counter_offer",
     description:
-      "Evaluate a borrower counter-offer (principal and termWeeks) against the published Demo Lender rule table. Stays strictly within tier bounds and enforces the 3-round negotiation cap.",
+      "Evaluate a borrower counter-offer (principal and termWeeks) against the published Demo Lender rule table. Stays strictly within tier bounds and enforces the 3-round negotiation cap, which this site counts itself. Returns round and roundsLeft.",
     effect: "read",
     availability: "local-only",
     inputSchema: {
@@ -123,22 +123,20 @@ export function registerActions(actions, store = lenderStore) {
         summary: SHARED_SUMMARY_SCHEMA,
         principal: { type: "number", minimum: 1, maximum: 100000 },
         termWeeks: { type: "integer", minimum: 1, maximum: 104 },
-        round: { type: "integer", minimum: 1, maximum: 10 },
       },
     },
     execute(args) {
-      return store.evaluateCounter(
-        args.summary,
-        { principal: args.principal, termWeeks: args.termWeeks },
-        args.round ?? 1,
-      );
+      return store.evaluateCounter(args.summary, {
+        principal: args.principal,
+        termWeeks: args.termWeeks,
+      });
     },
   });
 
   actions.register({
     name: "issue_offer_letter",
     description:
-      "Issue a clearly labelled DEMO_OFFER_ONLY letter for an accepted fictional offer. Requires expectedVersion from website_get_lender_rules. The browser asks the visitor to confirm first. No money moves and nothing is signed.",
+      "Issue a clearly labelled DEMO_OFFER_ONLY letter for an accepted fictional offer that Demo Lender quoted on this page. Requires expectedVersion from website_get_lender_rules. The browser asks the visitor to confirm first. No money moves and nothing is signed.",
     effect: "irreversible",
     availability: "local-only",
     inputSchema: {

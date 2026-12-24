@@ -70,7 +70,7 @@
         </div>
 
         <footer class="rail-foot">
-          <p class="local-note">Your statement is read inside this tab. Nothing is uploaded.</p>
+          <p class="local-note">Your statement is read inside this tab and never uploaded. Nothing from it leaves until you approve the 10 numbers.</p>
           <p class="honest-note">
             Honest limit: the summary is self-reported and not verified. Demo Lender is fictional, not a bank.
           </p>
@@ -228,11 +228,11 @@
             <span id="consent-badge" class="state-label is-locked">Locked</span>
           </div>
           <div class="slip" id="consent-slip">
-            <p class="slip-edge">Leaves this browser only after you approve</p>
+            <p class="slip-edge" id="consent-edge">These 10 numbers leave this browser only after you approve.</p>
             <dl id="consent-fields" class="slip-fields"></dl>
             <details class="slip-json">
-              <summary>Exact data sent</summary>
-              <pre id="consent-preview" class="json-viewer" aria-label="Approved summary as JSON"></pre>
+              <summary>Exact data, as JSON</summary>
+              <pre id="consent-preview" class="json-viewer" aria-label="The 10 numbers as JSON"></pre>
             </details>
           </div>
           <div class="consent-actions">

@@ -91,6 +91,17 @@ describe("UI helpers, local PDF reader and confirmation dialogs", () => {
       notice: "Fictional demo offer only.",
     };
 
+    proofStore.loadSources({
+      statementText: DEMO_STATEMENT_TEXT,
+      smsText: DEMO_SMS_TEXT,
+      from: DEMO_PERIOD.from,
+      to: DEMO_PERIOD.to,
+    });
+    proofStore.setMaxWeeklyPayment(DEMO_PERIOD.maxWeeklyPayment);
+    const { approvedSummary } = proofStore.approveSummary();
+    lenderStore.calculateOffer(approvedSummary, 2000);
+    lenderStore.evaluateCounter(approvedSummary, { principal: 2000, termWeeks: 12 });
+
     const momoVersion = proofStore.getState().version;
     const momoOk = MomoAssistant.dialogContent({
       action: "accept_offer",

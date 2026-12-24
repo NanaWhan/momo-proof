@@ -1,13 +1,15 @@
 import { SHARED_SUMMARY_SCHEMA } from "../site-actions.js";
 import {
+  createRoundLedger,
   getPublishedRules,
   runCounterOfferEvaluation,
   runInitialOfferCalculation,
+  tabStorage,
 } from "../state.js";
 
 export const CALLERS = ["*"];
 
-export function registerActions(actions) {
+export function registerActions(actions, ledger = createRoundLedger(tabStorage())) {
   actions.register({
     name: "get_lender_rules",
     description:
@@ -56,7 +58,7 @@ export function registerActions(actions) {
   actions.register({
     name: "evaluate_counter_offer",
     description:
-      "Evaluate a borrower counter-offer (principal and termWeeks) strictly within the published Demo Lender rule table and 3-round cap.",
+      "Evaluate a borrower counter-offer (principal and termWeeks) strictly within the published Demo Lender rule table and 3-round cap, which Demo Lender counts itself. Returns round and roundsLeft.",
     effect: "read",
     availability: "bridge",
     callerOrigins: CALLERS,
@@ -68,14 +70,13 @@ export function registerActions(actions) {
         summary: SHARED_SUMMARY_SCHEMA,
         principal: { type: "number", minimum: 1, maximum: 100000 },
         termWeeks: { type: "integer", minimum: 1, maximum: 104 },
-        round: { type: "integer", minimum: 1, maximum: 10 },
       },
     },
     execute(args) {
       return runCounterOfferEvaluation(
         args.summary,
         { principal: args.principal, termWeeks: args.termWeeks },
-        args.round ?? 1,
+        ledger,
       );
     },
   });
