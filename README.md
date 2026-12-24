@@ -33,7 +33,7 @@ Plain static pages cannot do this flow cleanly: the borrower's agents inspect pr
 | Site | Network | Front agent | Specialists | Website actions |
 | --- | --- | --- | --- | --- |
 | `sites/momo-proof/` | `momo_proof` | `momo_advocate` | `statement_reader`, `cashflow_summariser` | Local: `get_proof_state`, `get_approved_summary`, `evaluate_borrower_offer`, `accept_offer` (`irreversible`). Bridge (`read` only, Demo Lender origin only): `get_approved_summary` |
-| `sites/demo-lender/` | `demo_lender` | `lender_underwriter` | `offer_clerk` | Local: `get_lender_rules`, `calculate_loan_offer`, `evaluate_counter_offer`, `issue_offer_letter` (`irreversible`). Bridge (`read` only, MoMo Proof origin only): `get_lender_rules`, `calculate_loan_offer`, `evaluate_counter_offer` |
+| `sites/demo-lender/` | `demo_lender` | `lender_underwriter` | `offer_clerk` | Local: `get_lender_rules`, `calculate_loan_offer`, `evaluate_counter_offer`, `issue_offer_letter` (`irreversible`). Bridge (`read` only, open to any origin): `get_lender_rules`, `calculate_loan_offer`, `evaluate_counter_offer` |
 
 Core pure-TypeScript domain library (`src/`, zero runtime dependencies):
 
