@@ -257,6 +257,14 @@ describe("the assistant sees nothing from the statement until the visitor approv
     }
   });
 
+  it("puts no sample figures or months in the instructions sent to the AI provider", async () => {
+    for (const file of ["momo-proof/momo_proof", "demo-lender/demo_lender"]) {
+      const network = await readFile(path.join(appDir, `sites/${file}.network.json`), "utf8");
+      assert.doesNotMatch(network, SAMPLE_FIGURES, file);
+      assert.doesNotMatch(network, /\b20\d\d-\d\d\b|avg=\d/, file);
+    }
+  });
+
   it("keeps the request to Demo Lender under 140 characters with the largest allowed values", () => {
     const store = approvedStore();
     assert.equal(
@@ -406,6 +414,66 @@ describe("MoMo Proof accepts only offers Demo Lender's rate card allows", () => 
     const accepted = accept(store, COUNTER_QUOTE);
     assert.equal(accepted.ok, true);
     assert.equal(accepted.offerLetter.weeklyPayment, 186.67);
+  });
+});
+
+describe("accepting the terms the page suggested", () => {
+  function suggestedStore() {
+    const store = approvedStore();
+    return { store, result: store.evaluateOffer(FIRST_QUOTE) };
+  }
+
+  it("keeps the full rate-card terms of its suggestion, so the assistant never works out a fee", () => {
+    const { store, result } = suggestedStore();
+    const suggested = store.getAssistantView().suggestedOffer;
+    assert.equal(result.evaluation.decision, "counter");
+    assert.deepEqual(result.evaluation.offer, suggested);
+    assert.deepEqual(
+      [suggested.principal, suggested.termWeeks, suggested.feeRatePercent, suggested.totalFee, suggested.totalRepayable, suggested.weeklyPayment],
+      [2000, 12, 12, 240, 2240, 186.67],
+    );
+    const accepted = store.acceptOffer({
+      offer: suggested,
+      borrowerAlias: "Sample Trader",
+      expectedVersion: store.getState().version,
+    });
+    assert.equal(accepted.ok, true);
+    assert.equal(accepted.offerLetter.weeklyPayment, 186.67);
+    assert.equal(store.getAssistantView().suggestedOffer, null);
+  });
+
+  it("names the right figures when the first quote's fee is reused for the longer term", () => {
+    const { store } = suggestedStore();
+    const refused = store.checkAcceptOffer({
+      offer: { ...FIRST_QUOTE, termWeeks: 12, weeklyPayment: 186.67 },
+      borrowerAlias: "Sample Trader",
+      expectedVersion: store.getState().version,
+    });
+    assert.equal(refused.ok, false);
+    assert.match(refused.reason, /fee of GHS 240, GHS 2240 to repay in total and GHS 186\.67 a week/);
+    assert.doesNotMatch(refused.reason, /180/);
+  });
+
+  it("hides the suggestion after a revoke and drops it when the data or the quote changes", () => {
+    const { store } = suggestedStore();
+    store.revokeApprovedSummary();
+    assert.equal(store.getAssistantView().suggestedOffer, null);
+    store.approveSummary();
+    assert.equal(store.getAssistantView().suggestedOffer, null);
+    store.evaluateOffer(FIRST_QUOTE);
+    assert.notEqual(store.getAssistantView().suggestedOffer, null);
+    store.setMaxWeeklyPayment(300);
+    store.evaluateOffer(FIRST_QUOTE);
+    assert.equal(store.getAssistantView().suggestedOffer, null);
+  });
+
+  it("tells the assistant to send the suggestion unchanged and not to credit Demo Lender with it", async () => {
+    const network = JSON.parse(
+      await readFile(path.join(appDir, "sites/momo-proof/momo_proof.network.json"), "utf8"),
+    );
+    const { instructions } = network.tools.find((tool) => tool.name === "momo_advocate");
+    assert.match(instructions, /send suggestedOffer from website_get_proof_state unchanged/);
+    assert.match(instructions, /worked out from Demo Lender's published rate card/);
   });
 });
 

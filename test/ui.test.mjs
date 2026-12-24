@@ -170,7 +170,7 @@ describe("UI helpers, local PDF reader and confirmation dialogs", () => {
         expectedVersion: momoVersion,
       },
     });
-    assert.match(momoMismatch.refusal ?? "", /Offer math mismatch/);
+    assert.match(momoMismatch.refusal ?? "", /does not match Demo Lender's rate card.*GHS 2240 to repay in total/);
 
     const lenderMismatch = LenderAssistant.dialogContent({
       action: "issue_offer_letter",

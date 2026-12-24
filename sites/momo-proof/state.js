@@ -66,6 +66,7 @@ export function createProofStore() {
   let approvedSummary = readApprovedFromStorage();
   let maxWeeklyPayment = null;
   let activeOffer = null;
+  let suggestedOffer = null;
   let acceptedOffer = null;
   let version = 0;
   let withdrawals = 0;
@@ -84,6 +85,7 @@ export function createProofStore() {
       wasRevoked = true;
     }
     approvedSummary = null;
+    suggestedOffer = null;
   }
 
   function syncApproval() {
@@ -207,6 +209,7 @@ export function createProofStore() {
         }
         const evaluation = evaluateOfferForBorrower(check.offer, limit);
         activeOffer = check.offer;
+        suggestedOffer = evaluation.decision === "counter" ? evaluation.offer : null;
         notify();
         return {
           ok: true,
@@ -242,17 +245,6 @@ export function createProofStore() {
       ) {
         return { ok: false, reason: "Offer must include numeric totalFee, totalRepayable and weeklyPayment." };
       }
-      const expectedTotal = Math.round((offer.principal + offer.totalFee) * 100) / 100;
-      const expectedWeekly = Math.ceil(Math.round(expectedTotal * 100) / offer.termWeeks) / 100;
-      if (
-        Math.abs(offer.totalRepayable - expectedTotal) > 0.001 ||
-        Math.abs(offer.weeklyPayment - expectedWeekly) > 0.001
-      ) {
-        return {
-          ok: false,
-          reason: `Offer math mismatch: expected totalRepayable GHS ${expectedTotal.toFixed(2)} and weeklyPayment GHS ${expectedWeekly.toFixed(2)} for principal GHS ${offer.principal} + fee GHS ${offer.totalFee} over ${offer.termWeeks} weeks.`,
-        };
-      }
       const check = checkOfferAgainstRules(approvedSummary, offer);
       if (!check.ok) {
         return check;
@@ -284,6 +276,7 @@ export function createProofStore() {
           issuedAt ?? new Date().toISOString(),
         );
         activeOffer = check.offer;
+        suggestedOffer = null;
         acceptedOffer = letter;
         version += 1;
         notify();
@@ -319,6 +312,7 @@ export function createProofStore() {
         lenderSummaryLine: approved ? formatLenderSummaryLine(approvedSummary) : null,
         maxWeeklyPayment: approved ? maxWeeklyPayment : null,
         activeOffer: approved ? activeOffer : null,
+        suggestedOffer: approved ? suggestedOffer : null,
         acceptedOffer: approved ? acceptedOffer : null,
         partnerLinks: {
           demoLender: DEMO_LENDER_URL,

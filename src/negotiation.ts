@@ -19,7 +19,13 @@ export interface CounterProposal {
 
 export type BorrowerEvaluation =
   | { decision: "accept"; reason: string }
-  | { decision: "counter"; proposal: CounterProposal; expectedWeeklyPayment: number; reason: string }
+  | {
+      decision: "counter";
+      proposal: CounterProposal;
+      offer: LoanOffer;
+      expectedWeeklyPayment: number;
+      reason: string;
+    }
   | { decision: "walk_away"; reason: string };
 
 export type LenderCounterResponse =
@@ -84,6 +90,7 @@ export function evaluateOfferForBorrower(
       return {
         decision: "counter",
         proposal: { principal: candidate.principal, termWeeks: candidate.termWeeks },
+        offer: candidate,
         expectedWeeklyPayment: candidate.weeklyPayment,
         reason: `Extending to ${candidate.termWeeks} weeks lowers the weekly payment to GHS ${candidate.weeklyPayment}.`,
       };
@@ -101,6 +108,7 @@ export function evaluateOfferForBorrower(
       return {
         decision: "counter",
         proposal: { principal: candidate.principal, termWeeks: candidate.termWeeks },
+        offer: candidate,
         expectedWeeklyPayment: candidate.weeklyPayment,
         reason: `Reducing principal to GHS ${candidate.principal} over ${candidate.termWeeks} weeks brings the weekly payment to GHS ${candidate.weeklyPayment}.`,
       };

@@ -42,7 +42,7 @@ export function registerActions(actions, store = proofStore) {
   actions.register({
     name: "get_proof_state",
     description:
-      "Read MoMo Proof state: version, whether a statement is loaded, whether the visitor approved sharing, the next step, Demo Lender link and honest limit notice. Only after approval, also the 10 approved summary fields, the ready-made lenderSummaryLine, the weekly payment limit and demo offers. Never returns transactions, monthly totals, unread lines, SMS text or counterparty names.",
+      "Read MoMo Proof state: version, whether a statement is loaded, whether the visitor approved sharing, the next step, Demo Lender link and honest limit notice. Only after approval, also the 10 approved summary fields, the ready-made lenderSummaryLine, the weekly payment limit, demo offers and suggestedOffer, the full rate-card terms of the last suggested change. Never returns transactions, monthly totals, unread lines, SMS text or counterparty names.",
     effect: "read",
     availability: "local-only",
     inputSchema: {
@@ -74,7 +74,7 @@ export function registerActions(actions, store = proofStore) {
   actions.register({
     name: "evaluate_borrower_offer",
     description:
-      "Check a Demo Lender offer against the published rate card and the approved summary, then compare it with the borrower's maximum weekly payment in GHS. Returns accept, a rule-bounded counter proposal, or walk_away. Refuses until the visitor approves a summary.",
+      "Check a Demo Lender offer against the published rate card and the approved summary, then compare it with the borrower's maximum weekly payment in GHS. Returns accept, a counter with the full rate-card terms in offer (also kept as suggestedOffer in website_get_proof_state), or walk_away. Refuses until the visitor approves a summary.",
     effect: "read",
     availability: "local-only",
     inputSchema: {
