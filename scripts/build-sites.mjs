@@ -27,11 +27,12 @@ const SITE_LIBS = [
       "consent.js",
       "lender.js",
       "negotiation.js",
+      "resend.js",
     ],
   },
   {
     site: "demo-lender",
-    files: ["types.js", "consent.js", "lender.js", "negotiation.js"],
+    files: ["types.js", "consent.js", "lender.js", "negotiation.js", "resend.js"],
   },
 ];
 

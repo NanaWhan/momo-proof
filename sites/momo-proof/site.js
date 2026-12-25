@@ -1,3 +1,4 @@
+import { resendSlowAnswers } from "./lib/resend.js";
 import { DEMO_LENDER_URL, proofStore } from "./state.js";
 
 export class AssistantMount {
@@ -22,6 +23,7 @@ export class AssistantMount {
     const status = document.querySelector("#assistant-status");
     const siteBase = new URL("./", import.meta.url).href;
     try {
+      globalThis.fetch = resendSlowAnswers(globalThis.fetch);
       const { boot } = await AssistantMount.loadRuntime();
       const booted = await boot("#agent-app", {
         originUrl: siteBase,

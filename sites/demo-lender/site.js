@@ -1,3 +1,4 @@
+import { resendSlowAnswers } from "./lib/resend.js";
 import { lenderStore } from "./state.js";
 
 export class AssistantMount {
@@ -14,11 +15,16 @@ export class AssistantMount {
     },
   };
 
+  static loadRuntime() {
+    return import("./runtime/index.js");
+  }
+
   static async start() {
     const status = document.querySelector("#assistant-status");
     const siteBase = new URL("./", import.meta.url).href;
     try {
-      const { boot } = await import("./runtime/index.js");
+      globalThis.fetch = resendSlowAnswers(globalThis.fetch);
+      const { boot } = await AssistantMount.loadRuntime();
       const booted = await boot("#agent-app", {
         originUrl: siteBase,
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,

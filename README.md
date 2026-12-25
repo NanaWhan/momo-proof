@@ -44,6 +44,7 @@ Core pure-TypeScript domain library (`src/`, zero runtime dependencies):
 - `src/consent.ts`: `buildSharedSummary` and `validateSharedSummary` allowlist (strictly 10 aggregate fields + `unverifiedSelfReported: true`; rejects raw or extra keys).
 - `src/lender.ts`: deterministic published `LENDER_RULE_TABLE` (Tiers A, B, C), integer-pesewa pricing, and explicit decline reasons.
 - `src/negotiation.ts`: borrower weekly-limit evaluator, `checkOfferAgainstRules` (re-prices any offer from the rate card before MoMo Proof shows or accepts it), bounded lender counter-offer evaluator (3-round cap), and `DEMO_OFFER_ONLY` offer letter builder.
+- `src/resend.ts`: if the AI provider sends no answer for 20 seconds, both sites send that same AI call once more, use whichever answers first and cancel the other. An error in the first 20 seconds is shown at once and not resent. After that, an error waits for the other call. A model at a localhost address is never sent a second copy. A resent call can use your key twice.
 
 Each site ships an unchanged copy of the Open Agentic Web browser runtime (`runtime/`), zero third-party CDN scripts, and `peer_policy.mode: "closed"` with exact `allowed_peers`.
 
@@ -106,7 +107,7 @@ Before hosting on two public HTTPS origins (for example, GitHub Pages and Vercel
 | Script | What it runs |
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` across `src/` and `test/` |
-| `npm test` | `node --test` (95 tests across 17 suites) |
+| `npm test` | `node --test` (114 tests across 20 suites) |
 | `npm run build:sites` | Compiles `src/*.ts` to browser ESM `lib/` and runs upstream `build_network.mjs` on both sites |
 | `npm run check:sites` | Runs upstream `build_network.mjs --check` on both sites (fails if any generated file drifts) |
 
