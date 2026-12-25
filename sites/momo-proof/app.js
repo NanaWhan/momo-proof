@@ -548,7 +548,7 @@ export class MoMoProofPage {
     offerBox.replaceChildren();
     if (state.acceptedOffer) {
       const letter = state.acceptedOffer;
-      offerBox.append(el("p", `Accepted. ${letter.lenderName} issued a demo offer letter for ${letter.borrowerAlias}.`, "offer-lead"));
+      offerBox.append(el("p", `Accepted. ${letter.lenderName} confirmed these terms. This page made the demo letter for ${letter.borrowerAlias}.`, "offer-lead"));
       const grid = el("div", undefined, "offer-grid");
       const pairs = [
         ["Borrower alias", letter.borrowerAlias],
@@ -566,7 +566,10 @@ export class MoMoProofPage {
       offerBox.append(grid, el("p", letter.disclaimer));
     } else if (state.activeOffer) {
       const offer = state.activeOffer;
-      offerBox.append(el("p", `Quote from ${offer.lenderName}, Tier ${offer.tier}. Not accepted yet.`, "offer-lead"));
+      const lead = local.activeOfferConfirmed
+        ? `${offer.lenderName} offered these terms, Tier ${offer.tier}. Not accepted yet.`
+        : `Not confirmed by Demo Lender yet, Tier ${offer.tier}.`;
+      offerBox.append(el("p", lead, "offer-lead"));
       const grid = el("div", undefined, "offer-grid");
       const pairs = [
         ["Principal", formatGhs(offer.principal)],

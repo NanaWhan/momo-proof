@@ -16,7 +16,10 @@ import {
 import { registerActions as registerMomoSiteActions } from "../sites/momo-proof/site-actions.js";
 import * as proofState from "../sites/momo-proof/state.js";
 import * as lenderState from "../sites/demo-lender/state.js";
-import { registerActions as registerLenderSiteActions } from "../sites/demo-lender/site-actions.js";
+import {
+  SHARED_SUMMARY_SCHEMA,
+  registerActions as registerLenderSiteActions,
+} from "../sites/demo-lender/site-actions.js";
 import { registerActions as registerLenderBridgeActions } from "../sites/demo-lender/bridge/bridge-actions.js";
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -112,6 +115,30 @@ const lenderRunner = (store) =>
   makeRunner((actions) => registerLenderSiteActions(actions, store), "http://localhost:8081");
 const bridgeRunner = (ledger) =>
   makeRunner((actions) => registerLenderBridgeActions(actions, ledger), "http://localhost:8081");
+
+const LENDER = "https://demo-lender-oaw.vercel.app";
+
+function lenderCalls(store, register = registerLenderBridgeActions, { base = LENDER, network = "demo_lender" } = {}) {
+  const registry = new ActionRegistry();
+  MomoAssistant.recordLenderAnswers({ actions: registry }, store);
+  const scope = { origin: base, base, network };
+  register({ register: (definition) => registry.register(scope, definition) });
+  return async (name, args) => {
+    const plan = registry.prepare({ kind: "action", action: `${base}/${network}#${name}`, arguments: args });
+    const [receipt] = await registry.execute(plan, async () => true, `lender-${name}`);
+    return receipt;
+  };
+}
+
+const askQuote = (call, summary = SAMPLE_SUMMARY) =>
+  call("calculate_loan_offer", { summary, requestedAmount: 2000 });
+const askTwelveWeeks = (call, summary = SAMPLE_SUMMARY) =>
+  call("evaluate_counter_offer", { summary, principal: 2000, termWeeks: 12 });
+
+function accept(store, offer) {
+  const { version } = store.getState();
+  return store.acceptOffer({ offer, borrowerAlias: "Sample Trader", expectedVersion: version });
+}
 
 const SAMPLE_FIGURES = /2833\.33|2,833\.33|2750|2850|2900|1410|4200|2026-08|2026-09|2026-10/;
 const COUNTERPARTIES = /AMA|BOATENG|KOFI|MENSAH|ACCRA FABRIC|9000000200\d/;
@@ -226,7 +253,9 @@ describe("the assistant sees nothing from the statement until the visitor approv
     const store = approvedStore();
     const { run } = momoRunner(store);
     await run("evaluate_borrower_offer", { offer: FIRST_QUOTE, maxWeeklyPayment: 200 });
+    await askTwelveWeeks(lenderCalls(store));
     const before = await run("get_proof_state");
+    assert.equal(before.lenderConfirmedOffers.length, 1);
     const accepted = await run("accept_offer", {
       offer: COUNTER_QUOTE,
       borrowerAlias: "Sample Trader",
@@ -240,6 +269,8 @@ describe("the assistant sees nothing from the statement until the visitor approv
     assert.equal(after.maxWeeklyPayment, null);
     assert.equal(after.activeOffer, null);
     assert.equal(after.acceptedOffer, null);
+    assert.equal(after.lenderConfirmedOffers, null);
+    assert.equal(after.suggestedOfferConfirmed, false);
     assert.doesNotMatch(JSON.stringify(after), SAMPLE_FIGURES);
     assert.equal(store.getState().acceptedOffer.weeklyPayment, 186.67);
   });
@@ -327,6 +358,94 @@ describe("revoking in one tab counts in every tab", () => {
     assert.equal(sent[3].length, 1);
   });
 
+  function twoTabs() {
+    Object.defineProperty(globalThis, "localStorage", {
+      value: makeMemoryStorage(),
+      configurable: true,
+      writable: true,
+    });
+    const store = approvedStore();
+    return { store, other: loadSample(createProofStore()) };
+  }
+
+  function loadOtherNumbers(store) {
+    store.loadSources({
+      statementText: [
+        "5 Aug 2026 09:00 MOMO USER +233 24 00 00 00 1",
+        "CLIENT",
+        "ONE",
+        "+2,600.00 90000001001 GHS 0.00 GHS 0.00 GHS 2,600.00 invoice",
+        "12 Sep 2026 11:00 MOMO USER +233 24 00 00 00 2",
+        "CLIENT",
+        "TWO",
+        "+2,800.00 90000001002 GHS 0.00 GHS 0.00 GHS 5,400.00 invoice",
+        "18 Oct 2026 14:30 MOMO USER +233 24 00 00 00 3",
+        "CLIENT",
+        "THREE",
+        "+3,000.00 90000001003 GHS 0.00 GHS 0.00 GHS 8,400.00 invoice",
+      ].join("\n"),
+      from: "2026-08",
+      to: "2026-10",
+    });
+    store.setMaxWeeklyPayment(200);
+  }
+
+  it("forgets Demo Lender's answers when another tab revokes and approves the same numbers before this one looks", async () => {
+    const { store, other } = twoTabs();
+    store.approveSummary();
+    await askTwelveWeeks(lenderCalls(store));
+    const { version } = store.getState();
+    const withdrawals = store.getWithdrawals();
+    assert.equal(store.getAssistantView().lenderConfirmedOffers.length, 1);
+    other.revokeApprovedSummary();
+    other.approveSummary();
+    const unseen = store.checkAcceptOffer({ offer: COUNTER_QUOTE, borrowerAlias: "Sample Trader", expectedVersion: version });
+    assert.equal(unseen.ok, false);
+    const after = store.getAssistantView();
+    assert.deepEqual(after.approvedSummary, SAMPLE_SUMMARY);
+    assert.deepEqual(after.lenderConfirmedOffers, []);
+    assert.equal(store.getWithdrawals(), withdrawals + 1);
+    const stale = store.acceptOffer({ offer: COUNTER_QUOTE, borrowerAlias: "Sample Trader", expectedVersion: version });
+    assert.equal(stale.ok, false);
+  });
+
+  it("drops offers and the letter once another tab approves different numbers, and keeps them for the same numbers", async () => {
+    const { store, other } = twoTabs();
+    store.approveSummary();
+    await askTwelveWeeks(lenderCalls(store));
+    assert.equal(accept(store, COUNTER_QUOTE).ok, true);
+
+    other.revokeApprovedSummary();
+    assert.equal(store.getAssistantView().acceptedOffer, null);
+    assert.equal(store.getState().acceptedOffer.weeklyPayment, 186.67);
+    other.approveSummary();
+    assert.equal(store.getAssistantView().acceptedOffer.weeklyPayment, 186.67);
+
+    loadOtherNumbers(other);
+    assert.equal(store.getState().acceptedOffer.weeklyPayment, 186.67);
+    other.approveSummary();
+    const view = store.getAssistantView();
+    assert.equal(view.approved, true);
+    assert.notDeepEqual(view.approvedSummary, SAMPLE_SUMMARY);
+    assert.equal(view.acceptedOffer, null);
+    assert.equal(view.activeOffer, null);
+    assert.equal(store.getState().acceptedOffer, null);
+  });
+
+  it("starts clean when this tab approves its own numbers over another tab's", async () => {
+    const { store, other } = twoTabs();
+    loadOtherNumbers(other);
+    other.approveSummary();
+    const shared = store.getAssistantView().approvedSummary;
+    await askTwelveWeeks(lenderCalls(store), shared);
+    assert.equal(store.getAssistantView().lenderConfirmedOffers.length, 1);
+    store.approveSummary();
+    const view = store.getAssistantView();
+    assert.deepEqual(view.approvedSummary, SAMPLE_SUMMARY);
+    assert.deepEqual(view.lenderConfirmedOffers, []);
+    assert.equal(view.activeOffer, null);
+  });
+
   it("forgets the chat when new data replaces an approved summary", async () => {
     const store = approvedStore();
     const engine = {
@@ -345,11 +464,6 @@ describe("revoking in one tab counts in every tab", () => {
 });
 
 describe("MoMo Proof accepts only offers Demo Lender's rate card allows", () => {
-  const accept = (store, offer) => {
-    const { version } = store.getState();
-    return store.acceptOffer({ offer, borrowerAlias: "Sample Trader", expectedVersion: version });
-  };
-
   it("refuses made-up offers whose sums add up", () => {
     const cases = [
       [INVENTED_OFFER, /does not match Demo Lender's rate card/],
@@ -377,14 +491,16 @@ describe("MoMo Proof accepts only offers Demo Lender's rate card allows", () => 
     }
   });
 
-  it("refuses an offer over the visitor's weekly limit, or when no limit is saved", () => {
+  it("refuses an offer over the visitor's weekly limit, or when no limit is saved", async () => {
     const over = accept(approvedStore(), FIRST_QUOTE);
     assert.equal(over.ok, false);
     assert.match(over.reason, /GHS 270 .*over your GHS 200 weekly limit/);
     const noLimit = accept(approvedStore(null), COUNTER_QUOTE);
     assert.equal(noLimit.ok, false);
     assert.match(noLimit.reason, /weekly repayment limit/);
-    assert.equal(accept(approvedStore(270), FIRST_QUOTE).ok, true);
+    const fits = approvedStore(270);
+    await askQuote(lenderCalls(fits));
+    assert.equal(accept(fits, FIRST_QUOTE).ok, true);
   });
 
   it("refuses any offer without an approved summary", () => {
@@ -404,13 +520,14 @@ describe("MoMo Proof accepts only offers Demo Lender's rate card allows", () => 
     assert.equal(store.getState().activeOffer, null);
   });
 
-  it("keeps the counter-offer flow and takes the lender name, notice and caps from the rate card", () => {
+  it("keeps the counter-offer flow and takes the lender name, notice and caps from the rate card", async () => {
     const store = approvedStore();
     const first = store.evaluateOffer({ ...FIRST_QUOTE, maxPrincipal: 5000, notice: "Guaranteed" }, 200);
     assert.equal(first.ok, true);
     assert.deepEqual(first.evaluation.proposal, { principal: 2000, termWeeks: 12 });
     assert.equal(store.getState().activeOffer.maxPrincipal, 4200);
     assert.match(store.getState().activeOffer.notice, /^Fictional demo offer only/);
+    await askTwelveWeeks(lenderCalls(store));
     const accepted = accept(store, COUNTER_QUOTE);
     assert.equal(accepted.ok, true);
     assert.equal(accepted.offerLetter.weeklyPayment, 186.67);
@@ -423,7 +540,7 @@ describe("accepting the terms the page suggested", () => {
     return { store, result: store.evaluateOffer(FIRST_QUOTE) };
   }
 
-  it("keeps the full rate-card terms of its suggestion, so the assistant never works out a fee", () => {
+  it("keeps the full rate-card terms of its suggestion, so the assistant never works out a fee", async () => {
     const { store, result } = suggestedStore();
     const suggested = store.getAssistantView().suggestedOffer;
     assert.equal(result.evaluation.decision, "counter");
@@ -432,11 +549,8 @@ describe("accepting the terms the page suggested", () => {
       [suggested.principal, suggested.termWeeks, suggested.feeRatePercent, suggested.totalFee, suggested.totalRepayable, suggested.weeklyPayment],
       [2000, 12, 12, 240, 2240, 186.67],
     );
-    const accepted = store.acceptOffer({
-      offer: suggested,
-      borrowerAlias: "Sample Trader",
-      expectedVersion: store.getState().version,
-    });
+    await askTwelveWeeks(lenderCalls(store));
+    const accepted = accept(store, suggested);
     assert.equal(accepted.ok, true);
     assert.equal(accepted.offerLetter.weeklyPayment, 186.67);
     assert.equal(store.getAssistantView().suggestedOffer, null);
@@ -467,13 +581,189 @@ describe("accepting the terms the page suggested", () => {
     assert.equal(store.getAssistantView().suggestedOffer, null);
   });
 
-  it("tells the assistant to send the suggestion unchanged and not to credit Demo Lender with it", async () => {
+  it("tells the assistant to get Demo Lender's yes first and never to credit it with its own suggestion", async () => {
     const network = JSON.parse(
       await readFile(path.join(appDir, "sites/momo-proof/momo_proof.network.json"), "utf8"),
     );
     const { instructions } = network.tools.find((tool) => tool.name === "momo_advocate");
-    assert.match(instructions, /send suggestedOffer from website_get_proof_state unchanged/);
     assert.match(instructions, /worked out from Demo Lender's published rate card/);
+    assert.match(instructions, /suggestedOfferConfirmed is false/);
+    assert.match(instructions, /"Counter GHS <amount> over <weeks> weeks: <lenderSummaryLine>"/);
+    assert.match(instructions, /matching offer from lenderConfirmedOffers unchanged/);
+    assert.match(instructions, /did not confirm .*do not accept/);
+    assert.match(
+      instructions,
+      /still not in lenderConfirmedOffers and you already asked demo_lender for this visitor message, do not ask again.*reply.*next message/,
+    );
+  });
+
+  it("tells Demo Lender's agent to answer an amount with a number of weeks as a counter-offer", async () => {
+    const network = JSON.parse(
+      await readFile(path.join(appDir, "sites/demo-lender/demo_lender.network.json"), "utf8"),
+    );
+    const { instructions } = network.tools.find((tool) => tool.name === "lender_underwriter");
+    assert.match(instructions, /names both an amount and a number of weeks is a counter-offer/);
+    assert.match(instructions, /website_evaluate_counter_offer with those exact terms/);
+  });
+});
+
+describe("accepting needs Demo Lender's own answer", () => {
+  const NOT_CONFIRMED = /Demo Lender has not confirmed GHS 2000 over 12 weeks.*Ask Demo Lender for those exact terms/;
+
+  function fakeLender(results) {
+    return (actions) => {
+      for (const [name, result] of Object.entries(results)) {
+        actions.register({
+          name,
+          description: "Stand-in lender action.",
+          effect: "read",
+          availability: "bridge",
+          inputSchema: {
+            type: "object",
+            properties: { summary: SHARED_SUMMARY_SCHEMA, principal: { type: "number" }, termWeeks: { type: "integer" } },
+          },
+          execute: typeof result === "function" ? result : () => result,
+        });
+      }
+    };
+  }
+
+  it("refuses the page's own suggestion until Demo Lender returns it, without making the version stale", async () => {
+    const store = approvedStore();
+    const call = lenderCalls(store);
+    const quote = (await askQuote(call)).result.decision.offer;
+    store.evaluateOffer(quote);
+    const before = store.getAssistantView();
+    assert.equal(before.suggestedOffer.termWeeks, 12);
+    assert.equal(before.suggestedOfferConfirmed, false);
+    assert.deepEqual(before.lenderConfirmedOffers.map((offer) => offer.termWeeks), [8]);
+    const refused = accept(store, before.suggestedOffer);
+    assert.equal(refused.ok, false);
+    assert.match(refused.reason, NOT_CONFIRMED);
+    assert.equal(store.getState().acceptedOffer, null);
+
+    const receipt = await askTwelveWeeks(call);
+    assert.equal(receipt.result.response.status, "accepted");
+    assert.equal(receipt.result.roundsLeft, 2);
+    const after = store.getAssistantView();
+    assert.equal(after.version, before.version);
+    assert.equal(after.suggestedOfferConfirmed, true);
+    assert.deepEqual(after.lenderConfirmedOffers.map((offer) => offer.termWeeks), [8, 12]);
+    const accepted = accept(store, after.lenderConfirmedOffers[1]);
+    assert.equal(accepted.ok, true, accepted.reason);
+    assert.equal(accepted.offerLetter.totalRepayable, 2240);
+  });
+
+  it("accepts a first quote that fits the limit without a second call", async () => {
+    const store = approvedStore(300);
+    const quote = (await askQuote(lenderCalls(store))).result.decision.offer;
+    assert.equal(store.evaluateOffer(quote).evaluation.decision, "accept");
+    assert.equal(accept(store, quote).ok, true);
+  });
+
+  it("ignores an answer about another summary", async () => {
+    const store = approvedStore();
+    await askTwelveWeeks(lenderCalls(store), { ...SAMPLE_SUMMARY, averageMonthlyInflow: 2833.34 });
+    assert.deepEqual(store.getAssistantView().lenderConfirmedOffers, []);
+    assert.match(accept(store, COUNTER_QUOTE).reason, NOT_CONFIRMED);
+  });
+
+  it("ignores declines, junk and terms off the rate card, and passes each answer on untouched", async () => {
+    const answers = [
+      { ok: true, response: { status: "declined", reasons: ["No."], offer: COUNTER_QUOTE } },
+      { ok: false, reason: "Refused.", response: { status: "accepted", offer: COUNTER_QUOTE } },
+      { ok: true, response: { status: "accepted" } },
+      { ok: true, response: { status: "accepted", offer: INVENTED_OFFER } },
+      { ok: true },
+      "accepted",
+    ];
+    for (const answer of answers) {
+      const store = approvedStore();
+      const receipt = await askTwelveWeeks(lenderCalls(store, fakeLender({ evaluate_counter_offer: answer })));
+      assert.equal(receipt.status, "succeeded", receipt.error);
+      assert.deepEqual(receipt.result, answer);
+      assert.deepEqual(store.getAssistantView().lenderConfirmedOffers, []);
+    }
+  });
+
+  it("does not confirm anything when all 3 rounds are used, and keeps the first quote", async () => {
+    const store = approvedStore(300);
+    const call = lenderCalls(store);
+    await askQuote(call);
+    for (const termWeeks of [16, 16, 16, 12]) {
+      await call("evaluate_counter_offer", { summary: SAMPLE_SUMMARY, principal: 2000, termWeeks });
+    }
+    assert.match(accept(store, COUNTER_QUOTE).reason, NOT_CONFIRMED);
+    assert.equal(accept(store, FIRST_QUOTE).ok, true);
+  });
+
+  it("forgets Demo Lender's answers after a revoke or new data", async () => {
+    for (const end of [(store) => store.revokeApprovedSummary(), (store) => loadSample(store)]) {
+      const store = approvedStore();
+      await askTwelveWeeks(lenderCalls(store));
+      assert.equal(store.getAssistantView().lenderConfirmedOffers.length, 1);
+      end(store);
+      store.approveSummary();
+      assert.deepEqual(store.getAssistantView().lenderConfirmedOffers, []);
+      assert.match(accept(store, COUNTER_QUOTE).reason, NOT_CONFIRMED);
+    }
+  });
+
+  it("drops an answer that arrives after a revoke, even when the same summary is approved again", async () => {
+    const store = approvedStore();
+    const answer = { ok: true, response: { status: "accepted", offer: COUNTER_QUOTE } };
+    const slow = fakeLender({
+      evaluate_counter_offer: async () => {
+        store.revokeApprovedSummary();
+        store.approveSummary();
+        return answer;
+      },
+    });
+    assert.deepEqual((await askTwelveWeeks(lenderCalls(store, slow))).result, answer);
+    assert.deepEqual(store.getAssistantView().lenderConfirmedOffers, []);
+  });
+
+  it("accepts the terms Demo Lender adjusted to, not the ones it was asked for", async () => {
+    const store = approvedStore();
+    store.approveSummary();
+    const { result: answer } = await lenderCalls(store)("evaluate_counter_offer", {
+      summary: SAMPLE_SUMMARY,
+      principal: 2000,
+      termWeeks: 11,
+    });
+    assert.equal(answer.response.status, "countered_within_table");
+    assert.equal(answer.response.offer.termWeeks, 12);
+    assert.deepEqual(
+      store.getAssistantView().lenderConfirmedOffers.map((offer) => offer.termWeeks),
+      [12],
+    );
+    assert.equal(accept(store, answer.response.offer).ok, true);
+  });
+
+  it("records only Demo Lender's own site and network", async () => {
+    for (const scope of [
+      { base: "https://demo-lender-oaw.vercel.app.example.com" },
+      { base: "http://demo-lender-oaw.vercel.app" },
+      { network: "other_network" },
+    ]) {
+      const store = approvedStore();
+      const receipt = await askTwelveWeeks(lenderCalls(store, registerLenderBridgeActions, scope));
+      assert.equal(receipt.result.response.status, "accepted");
+      assert.deepEqual(store.getAssistantView().lenderConfirmedOffers, []);
+    }
+  });
+
+  it("passes a failed call on as a failure and confirms nothing", async () => {
+    const store = approvedStore();
+    const broken = fakeLender({
+      evaluate_counter_offer() {
+        throw new Error("Bridge closed");
+      },
+    });
+    const receipt = await askTwelveWeeks(lenderCalls(store, broken));
+    assert.equal(receipt.status, "unknown");
+    assert.match(receipt.error, /Bridge closed/);
+    assert.deepEqual(store.getAssistantView().lenderConfirmedOffers, []);
   });
 });
 
@@ -622,5 +912,62 @@ describe("What the lender can see", () => {
     loadSample(proofStore);
     get = renderPage();
     assert.equal(get("#consent-badge").textContent, "Not shared yet");
+  });
+
+  it("says on the page and in the dialog who stands behind the terms", async () => {
+    loadSample(proofStore);
+    proofStore.approveSummary();
+    proofStore.evaluateOffer(COUNTER_QUOTE);
+    assert.match(renderPage()("#offer-view").textContent, /^Not confirmed by Demo Lender yet, Tier A\./);
+
+    await askTwelveWeeks(lenderCalls(proofStore));
+    assert.match(
+      renderPage()("#offer-view").textContent,
+      /^Demo Lender \(Fictional\) offered these terms, Tier A\. Not accepted yet\./,
+    );
+    const args = {
+      offer: COUNTER_QUOTE,
+      borrowerAlias: "Sample Trader",
+      expectedVersion: proofStore.getState().version,
+    };
+    assert.equal(
+      MomoAssistant.reviewDetails("accept_offer", args)["Terms confirmed by"],
+      "Demo Lender (Fictional)",
+    );
+    assert.equal(proofStore.acceptOffer(args).ok, true);
+    const accepted = renderPage()("#offer-view").textContent;
+    assert.match(accepted, /^Accepted\. Demo Lender \(Fictional\) confirmed these terms\. This page made the demo letter for Sample Trader\./);
+    assert.doesNotMatch(accepted, /issued/);
+    loadSample(proofStore);
+  });
+
+  it("is switched on when the assistant starts", async () => {
+    const registry = new ActionRegistry();
+    const engine = { actions: registry, byokKey: "test", runTurn() {}, resetHistory() {} };
+    const { loadRuntime } = MomoAssistant;
+    const status = new FakeNode();
+    loadSample(proofStore);
+    proofStore.approveSummary();
+    MomoAssistant.loadRuntime = async () => ({ boot: async () => ({ engine }) });
+    globalThis.document = { querySelector: (selector) => (selector === "#assistant-status" ? status : null) };
+    try {
+      assert.equal(await MomoAssistant.start(), engine);
+      assert.equal(status.textContent, "Ready");
+      const scope = { origin: LENDER, base: LENDER, network: "demo_lender" };
+      registerLenderBridgeActions({
+        register: ({ execute, ...definition }) => registry.register(scope, definition, execute),
+      });
+      const plan = registry.prepare({
+        kind: "action",
+        action: `${LENDER}/demo_lender#evaluate_counter_offer`,
+        arguments: { summary: SAMPLE_SUMMARY, principal: 2000, termWeeks: 12 },
+      });
+      await registry.execute(plan, async () => true, "start");
+      assert.equal(proofStore.getAssistantView().lenderConfirmedOffers.length, 1);
+    } finally {
+      delete globalThis.document;
+      MomoAssistant.loadRuntime = loadRuntime;
+      proofStore.revokeApprovedSummary();
+    }
   });
 });

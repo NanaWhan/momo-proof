@@ -100,7 +100,21 @@ describe("UI helpers, local PDF reader and confirmation dialogs", () => {
     proofStore.setMaxWeeklyPayment(DEMO_PERIOD.maxWeeklyPayment);
     const { approvedSummary } = proofStore.approveSummary();
     lenderStore.calculateOffer(approvedSummary, 2000);
-    lenderStore.evaluateCounter(approvedSummary, { principal: 2000, termWeeks: 12 });
+    const counter = lenderStore.evaluateCounter(approvedSummary, { principal: 2000, termWeeks: 12 });
+    const momoArguments = {
+      offer: sampleOffer,
+      borrowerAlias: "Sample Trader",
+      expectedVersion: proofStore.getState().version,
+    };
+    assert.match(
+      MomoAssistant.reviewDetails("accept_offer", momoArguments).refusal ?? "",
+      /Demo Lender has not confirmed GHS 2000 over 12 weeks/,
+    );
+    proofStore.recordLenderResult({
+      action: "evaluate_counter_offer",
+      args: { summary: approvedSummary, principal: 2000, termWeeks: 12 },
+      result: counter,
+    });
 
     const momoVersion = proofStore.getState().version;
     const momoOk = MomoAssistant.dialogContent({

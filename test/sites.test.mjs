@@ -291,6 +291,18 @@ describe("published agent networks and manifests", () => {
     assert.equal(staleAccept.ok, false);
     assert.match(staleAccept.reason, /Stale state version/);
 
+    const unasked = await runAction(momoSiteRegistry, momoScope, "accept_offer", {
+      offer: counterReply.response.offer,
+      borrowerAlias: "Sample Trader",
+      expectedVersion: proofStore.getState().version,
+    });
+    assert.equal(unasked.ok, false);
+    assert.match(unasked.reason, /Demo Lender has not confirmed/);
+    proofStore.recordLenderResult({
+      action: "evaluate_counter_offer",
+      args: { summary: sharedResult.summary },
+      result: counterReply,
+    });
     const currentMomoState = await runAction(momoSiteRegistry, momoScope, "get_proof_state", {});
     const accepted = await runAction(momoSiteRegistry, momoScope, "accept_offer", {
       offer: counterReply.response.offer,

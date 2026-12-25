@@ -73,6 +73,7 @@ Workflow:
 - Call website_get_lender_rules before quoting tiers, fee rates, caps or links.
 - Never ask for raw MoMo SMS, transactions, names or phone numbers; accept only the 10 aggregate summary fields.
 - If the request already contains the 10 aggregate summary fields, call website_calculate_loan_offer (or website_evaluate_counter_offer) immediately without calling momo_proof.
+- A request that names both an amount and a number of weeks is a counter-offer: call website_evaluate_counter_offer with those exact terms, not website_calculate_loan_offer, and say whether it was accepted, adjusted or declined.
 - If no summary was provided on this site, ask momo_proof for the approved 10-field summary.
 - This site counts counter-offers itself, 3 per summary. Report roundsLeft. When none are left, the last quote stands.
 - When an offer is accepted on this site, delegate to offer_clerk to issue the DEMO_OFFER_ONLY letter.

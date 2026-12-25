@@ -42,7 +42,7 @@ export function registerActions(actions, store = proofStore) {
   actions.register({
     name: "get_proof_state",
     description:
-      "Read MoMo Proof state: version, whether a statement is loaded, whether the visitor approved sharing, the next step, Demo Lender link and honest limit notice. Only after approval, also the 10 approved summary fields, the ready-made lenderSummaryLine, the weekly payment limit, demo offers and suggestedOffer, the full rate-card terms of the last suggested change. Never returns transactions, monthly totals, unread lines, SMS text or counterparty names.",
+      "Read MoMo Proof state: version, whether a statement is loaded, whether the visitor approved sharing, the next step, Demo Lender link and honest limit notice. Only after approval, also the 10 approved summary fields, the ready-made lenderSummaryLine, the weekly payment limit, demo offers, suggestedOffer (the full rate-card terms of the last suggested change), suggestedOfferConfirmed, and lenderConfirmedOffers, the offers Demo Lender itself returned for this summary. Never returns transactions, monthly totals, unread lines, SMS text or counterparty names.",
     effect: "read",
     availability: "local-only",
     inputSchema: {
@@ -99,7 +99,7 @@ export function registerActions(actions, store = proofStore) {
   actions.register({
     name: "accept_offer",
     description:
-      "Record the borrower's acceptance of a fictional demo offer and generate a DEMO_OFFER_ONLY letter. Requires an approved summary, the current version from website_get_proof_state, terms that match the published rate card, and a weekly payment within the visitor's saved limit. The browser asks the visitor to confirm first. No money moves and nothing is signed.",
+      "Record the borrower's acceptance of a fictional demo offer and generate a DEMO_OFFER_ONLY letter. Requires an approved summary, the current version from website_get_proof_state, terms that match the published rate card and that Demo Lender itself returned for this summary (lenderConfirmedOffers), and a weekly payment within the visitor's saved limit. The browser asks the visitor to confirm first. No money moves and nothing is signed.",
     effect: "irreversible",
     availability: "local-only",
     inputSchema: {

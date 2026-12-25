@@ -1,4 +1,4 @@
-import { proofStore } from "./state.js";
+import { DEMO_LENDER_URL, proofStore } from "./state.js";
 
 export class AssistantMount {
   static GREETING =
@@ -14,11 +14,15 @@ export class AssistantMount {
     },
   };
 
+  static loadRuntime() {
+    return import("./runtime/index.js");
+  }
+
   static async start() {
     const status = document.querySelector("#assistant-status");
     const siteBase = new URL("./", import.meta.url).href;
     try {
-      const { boot } = await import("./runtime/index.js");
+      const { boot } = await AssistantMount.loadRuntime();
       const booted = await boot("#agent-app", {
         originUrl: siteBase,
         sandboxWorkerUrl: new URL("runtime/sandbox-worker.js", siteBase).href,
@@ -29,6 +33,7 @@ export class AssistantMount {
       AssistantMount.defaultConsent = booted.engine.onConsent;
       booted.engine.onConsent = AssistantMount.consent;
       AssistantMount.forgetAfterRevoke(booted.engine);
+      AssistantMount.recordLenderAnswers(booted.engine);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
         ? "Add your AI key below to chat"
@@ -54,6 +59,25 @@ export class AssistantMount {
         engine.resetHistory();
       }
       return runTurn.apply(engine, args);
+    };
+  }
+
+  static recordLenderAnswers(engine, store = proofStore) {
+    const { actions } = engine;
+    const register = actions.register;
+    const lenderOrigin = new URL(DEMO_LENDER_URL).origin;
+    actions.register = function (scope, definition, execute = definition.execute) {
+      if (new URL(scope.base).origin !== lenderOrigin || scope.network !== "demo_lender") {
+        return register.call(actions, scope, definition, execute);
+      }
+      return register.call(actions, scope, definition, async (args, context) => {
+        const withdrawals = store.getWithdrawals();
+        const result = await execute(args, context);
+        if (store.getWithdrawals() === withdrawals) {
+          store.recordLenderResult({ action: definition.name, args, result });
+        }
+        return result;
+      });
     };
   }
 
@@ -146,6 +170,7 @@ export class AssistantMount {
     return {
       "Borrower alias": check.borrowerAlias,
       Lender: offer.lenderName,
+      "Terms confirmed by": offer.lenderName,
       Tier: offer.tier,
       Principal: AssistantMount.formatGhs(offer.principal),
       Term: `${offer.termWeeks} weeks`,

@@ -22,7 +22,7 @@ This project runs **two independent Open Agentic Web sites on two separate origi
 
 ### Why agents
 
-Plain static pages cannot do this flow cleanly: the borrower's agents inspect private local data inside the browser tab, enforce a consent boundary across origins (with the browser's consent card shown before any network request), and compare or negotiate loan terms against the borrower's weekly repayment limit on their behalf.
+Plain static pages cannot do this flow cleanly: the borrower's agents inspect private local data inside the browser tab, enforce a consent boundary across origins (with the browser's consent card shown before any network request), and compare or negotiate loan terms against the borrower's weekly repayment limit on their behalf. When MoMo Proof's agent suggests a longer term, it has to get Demo Lender's answer before the borrower can accept: the page records what Demo Lender's own site returned for the approved summary, and refuses to make a letter for any other terms. That is a check in the borrower's browser, not a signature.
 
 ## Honest limit
 
@@ -106,7 +106,7 @@ Before hosting on two public HTTPS origins (for example, GitHub Pages and Vercel
 | Script | What it runs |
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` across `src/` and `test/` |
-| `npm test` | `node --test` (79 tests across 16 suites) |
+| `npm test` | `node --test` (95 tests across 17 suites) |
 | `npm run build:sites` | Compiles `src/*.ts` to browser ESM `lib/` and runs upstream `build_network.mjs` on both sites |
 | `npm run check:sites` | Runs upstream `build_network.mjs --check` on both sites (fails if any generated file drifts) |
 

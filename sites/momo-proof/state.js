@@ -4,12 +4,14 @@ import {
   checkOfferAgainstRules,
   evaluateOfferForBorrower,
   issueOfferLetter,
+  sameOfferTerms,
 } from "./lib/negotiation.js";
 import { parseSms } from "./lib/sms.js";
 import { parseStatement } from "./lib/statement.js";
 import { summarise } from "./lib/summary.js";
 
 export const APPROVED_SUMMARY_STORAGE_KEY = "momo-proof-approved-summary-v1";
+const APPROVAL_ID_STORAGE_KEY = "momo-proof-approval-id-v1";
 export const DEMO_LENDER_URL = "https://demo-lender-oaw.vercel.app/";
 export const HONEST_LIMIT_NOTICE =
   "Self-reported and unverified: Demo Lender cannot cryptographically verify that uploaded statements or SMS are genuine. A real system requires a signed provider statement or open data-sharing API.";
@@ -18,6 +20,21 @@ const APPROVE_FIRST =
   "The visitor has not approved a cash-flow summary yet. Ask them to check the numbers under What the lender can see and press Approve and share.";
 const LOAD_FIRST =
   "No statement is loaded. Ask the visitor to load the sample data or import an MTN MoMo statement, then press Approve and share.";
+
+function returnedOffer(action, result) {
+  if (result?.ok !== true) {
+    return null;
+  }
+  if (action === "calculate_loan_offer") {
+    return result.decision?.approved === true ? result.decision.offer : null;
+  }
+  if (action === "evaluate_counter_offer") {
+    return ["accepted", "countered_within_table"].includes(result.response?.status)
+      ? result.response.offer
+      : null;
+  }
+  return null;
+}
 
 export function formatLenderSummaryLine(summary) {
   return [
@@ -48,14 +65,24 @@ function readApprovedFromStorage() {
   }
 }
 
-function writeApprovedToStorage(summary) {
+function readApprovalId() {
+  return globalThis.localStorage?.getItem(APPROVAL_ID_STORAGE_KEY) ?? null;
+}
+
+function newApprovalId() {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+function writeApprovedToStorage(summary, approvalId = null) {
   if (typeof globalThis.localStorage === "undefined") {
     return;
   }
   if (summary === null) {
     globalThis.localStorage.removeItem(APPROVED_SUMMARY_STORAGE_KEY);
+    globalThis.localStorage.removeItem(APPROVAL_ID_STORAGE_KEY);
     return;
   }
+  globalThis.localStorage.setItem(APPROVAL_ID_STORAGE_KEY, approvalId);
   globalThis.localStorage.setItem(APPROVED_SUMMARY_STORAGE_KEY, JSON.stringify(summary));
 }
 
@@ -64,10 +91,13 @@ export function createProofStore() {
   let unread = [];
   let summary = null;
   let approvedSummary = readApprovedFromStorage();
+  let approvalId = readApprovalId();
   let maxWeeklyPayment = null;
   let activeOffer = null;
   let suggestedOffer = null;
   let acceptedOffer = null;
+  let lenderOffers = [];
+  let offersMadeFor = null;
   let version = 0;
   let withdrawals = 0;
   let wasRevoked = false;
@@ -86,6 +116,19 @@ export function createProofStore() {
     }
     approvedSummary = null;
     suggestedOffer = null;
+    lenderOffers = [];
+  }
+
+  function dropOffersForOtherSummary() {
+    if (approvedSummary !== null && offersMadeFor !== JSON.stringify(approvedSummary)) {
+      activeOffer = null;
+      acceptedOffer = null;
+      offersMadeFor = null;
+    }
+  }
+
+  function isConfirmed(offer) {
+    return offer !== null && lenderOffers.some((confirmed) => sameOfferTerms(confirmed, offer));
   }
 
   function syncApproval() {
@@ -93,11 +136,17 @@ export function createProofStore() {
       return;
     }
     const stored = readApprovedFromStorage();
-    if (JSON.stringify(stored) === JSON.stringify(approvedSummary)) {
+    const storedId = readApprovalId();
+    if (
+      storedId === approvalId &&
+      JSON.stringify(stored) === JSON.stringify(approvedSummary)
+    ) {
       return;
     }
     clearApproval();
     approvedSummary = stored;
+    approvalId = storedId;
+    dropOffersForOtherSummary();
     version += 1;
   }
 
@@ -119,6 +168,7 @@ export function createProofStore() {
       });
       clearApproval();
       wasRevoked = false;
+      approvalId = null;
       writeApprovedToStorage(null);
       activeOffer = null;
       acceptedOffer = null;
@@ -134,8 +184,15 @@ export function createProofStore() {
           reason: "Load a MoMo statement or SMS messages before approving a summary.",
         };
       }
-      approvedSummary = buildSharedSummary(summary);
-      writeApprovedToStorage(approvedSummary);
+      syncApproval();
+      const next = buildSharedSummary(summary);
+      if (approvedSummary !== null && JSON.stringify(next) !== JSON.stringify(approvedSummary)) {
+        clearApproval();
+      }
+      approvedSummary = next;
+      approvalId = newApprovalId();
+      dropOffersForOtherSummary();
+      writeApprovedToStorage(approvedSummary, approvalId);
       version += 1;
       notify();
       return { ok: true, approvedSummary, version };
@@ -143,6 +200,7 @@ export function createProofStore() {
 
     revokeApprovedSummary() {
       clearApproval();
+      approvalId = null;
       writeApprovedToStorage(null);
       version += 1;
       notify();
@@ -209,6 +267,7 @@ export function createProofStore() {
         }
         const evaluation = evaluateOfferForBorrower(check.offer, limit);
         activeOffer = check.offer;
+        offersMadeFor = JSON.stringify(approvedSummary);
         suggestedOffer = evaluation.decision === "counter" ? evaluation.offer : null;
         notify();
         return {
@@ -218,6 +277,36 @@ export function createProofStore() {
       } catch (error) {
         return { ok: false, reason: error.message };
       }
+    },
+
+    recordLenderResult({ action, args, result }) {
+      syncApproval();
+      if (approvedSummary === null) {
+        return false;
+      }
+      try {
+        const offer = returnedOffer(action, result);
+        if (
+          !offer ||
+          JSON.stringify(validateSharedSummary(args.summary)) !==
+            JSON.stringify(validateSharedSummary(approvedSummary))
+        ) {
+          return false;
+        }
+        const check = checkOfferAgainstRules(approvedSummary, offer);
+        if (!check.ok) {
+          return false;
+        }
+        if (!isConfirmed(check.offer)) {
+          lenderOffers.push(check.offer);
+        }
+        activeOffer = check.offer;
+        offersMadeFor = JSON.stringify(approvedSummary);
+      } catch {
+        return false;
+      }
+      notify();
+      return true;
     },
 
     checkAcceptOffer({ offer, borrowerAlias, expectedVersion }) {
@@ -261,6 +350,12 @@ export function createProofStore() {
           reason: `GHS ${check.offer.weeklyPayment} a week is over your GHS ${maxWeeklyPayment} weekly limit. Ask for a longer term or a smaller amount, or raise the limit under Import statement.`,
         };
       }
+      if (!isConfirmed(check.offer)) {
+        return {
+          ok: false,
+          reason: `Demo Lender has not confirmed GHS ${check.offer.principal} over ${check.offer.termWeeks} weeks for this summary yet. Ask Demo Lender for those exact terms, then accept.`,
+        };
+      }
       return { ok: true, offer: check.offer, borrowerAlias: String(borrowerAlias).trim() };
     },
 
@@ -276,6 +371,7 @@ export function createProofStore() {
           issuedAt ?? new Date().toISOString(),
         );
         activeOffer = check.offer;
+        offersMadeFor = JSON.stringify(approvedSummary);
         suggestedOffer = null;
         acceptedOffer = letter;
         version += 1;
@@ -291,6 +387,7 @@ export function createProofStore() {
         transactions: transactions.map((tx) => ({ ...tx })),
         unread: unread.map((item) => ({ ...item })),
         activeOffer,
+        activeOfferConfirmed: isConfirmed(activeOffer),
         sharePreview: summary === null ? null : buildSharedSummary(summary),
         wasRevoked,
       };
@@ -313,6 +410,8 @@ export function createProofStore() {
         maxWeeklyPayment: approved ? maxWeeklyPayment : null,
         activeOffer: approved ? activeOffer : null,
         suggestedOffer: approved ? suggestedOffer : null,
+        suggestedOfferConfirmed: approved && isConfirmed(suggestedOffer),
+        lenderConfirmedOffers: approved ? lenderOffers.map((offer) => ({ ...offer })) : null,
         acceptedOffer: approved ? acceptedOffer : null,
         partnerLinks: {
           demoLender: DEMO_LENDER_URL,
