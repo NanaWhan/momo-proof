@@ -53,8 +53,14 @@ describe("statement PDFs made by ordinary software", () => {
       assert.ok(read.unread.some((line) => line.raw.includes("1,450.00")));
     }
     const middle = parseStatement(DEMO_STATEMENT_TEXT.replace("14 Aug 2026", "14/8/2026"));
-    assert.equal(middle.transactions.length, 7);
-    assert.ok(middle.unread.some((line) => line.raw.includes("1,450.00") && line.raw.includes("1,300.00")));
+    assert.equal(middle.transactions.length, 8);
+    assert.equal(middle.unread.length, 1);
+    const numbersOverTwoLines = parseStatement([
+      "4 Aug 2026 09:15 DEBIT SAMPLE SHOP -10.00 40000000001 GHS 0.00 GHS 0.00 GHS 90.00 -",
+      "5/8/2026 09:15 DEBIT SAMPLE SHOP -5.00", "40000000002 GHS 0.00 GHS 0.00 GHS 85.00 -",
+    ].join("\n"));
+    assert.deepEqual(numbersOverTwoLines.transactions, []);
+    assert.match(numbersOverTwoLines.unread[0].reason, /ran together/);
     const footer = `${rows[0].replace("4 Aug 2026", "4/8/2026")}\n${rows.slice(1, 4).join("\n")}`;
     const afterFooter = parseStatement([title, ...rows.slice(4), "Page 1 of 2", footer].join("\n"));
     assert.equal(afterFooter.transactions.length, 8);
@@ -82,6 +88,31 @@ describe("statement PDFs made by ordinary software", () => {
         ["send", "out", 40, "KOFI SAMPLE", ""],
       ],
     );
+  });
+
+  it("reads balances printed without trailing zeros", () => {
+    const { transactions, unread } = parseStatement([
+      "4 Aug 2026 09:15 MOMO USER +233 20 00", "00 00 1", "AMA TESTER -10.00 40000000001 GHS 0.00 GHS 0.00 GHS 36.5 -",
+      "4 Aug 2026 10:15 MOMO USER +233 20 00", "00 00 1", "AMA TESTER +3.50 40000000002 GHS 0.00 GHS 0.00 GHS 40 7 bags",
+      "4 Aug 2026 11:15 DEBIT MTN BUNDLE -41 40000000003 GHS 0 GHS 0 GHS -1 -",
+      "4 Aug 2026 12:15 MOMO USER +233 20 00", "00 00 1", "AMA TESTER +1,201.00 40000000004 GHS 0.00 GHS 0.00 GHS 1,200 -",
+    ].join("\n"));
+    assert.deepEqual(unread, []);
+    assert.deepEqual(transactions.map((row) => [row.amount, row.balanceAfter, row.reference]), [[10, 36.5, ""], [3.5, 40, "7 bags"], [41, -1, ""], [1201, 1200, ""]]);
+  });
+
+  it("joins a row that a page break cuts in two", () => {
+    const pageBreak = ["Page 1 of 2", "Disclaimer", "Small print with 5 lines.", "Date &", "Time", "Payment", "Type", "To/From Account", "Name", "Amount Transaction ID Fees Tax Balance Reference"];
+    const next = "4 Aug 2026 10:15 DEBIT SAMPLE SHOP -5.00 40000000002 GHS 0.00 GHS 0.00 GHS 85.00 -";
+    const afterNumbers = parseStatement(["4 Aug 2026 09:15 MOMO USER +233 20 00", "AMA -10.00 40000000001 GHS 0.00 GHS 0.00 GHS 90.00 rice", ...pageBreak, "00 00 1", "TESTER", next].join("\n"));
+    assert.deepEqual(afterNumbers.unread, []);
+    assert.deepEqual(afterNumbers.transactions.map((row) => row.amount), [10, 5]);
+    const beforeNumbers = parseStatement(["4 Aug 2026 09:15 MOMO USER +233 20 00", ...pageBreak, "00 00 1", "AMA TESTER -10.00 40000000001 GHS 0.00 GHS 0.00 GHS 90.00 rice", next].join("\n"));
+    assert.deepEqual(beforeNumbers.unread, []);
+    assert.deepEqual(beforeNumbers.transactions.map((row) => row.amount), [10, 5]);
+    const badDate = parseStatement([next, ...pageBreak, "5/8/2026 09:15 DEBIT SAMPLE SHOP -5.00 40000000003 GHS 0.00 GHS 0.00 GHS 80 -"].join("\n"));
+    assert.deepEqual(badDate.transactions.map((row) => row.amount), [5]);
+    assert.equal(badDate.unread.length, 1);
   });
 
   it("says why a PDF cannot be read", async () => {
