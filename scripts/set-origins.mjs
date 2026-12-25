@@ -63,7 +63,7 @@ await replaceInFile("sites/demo-lender/state.js", (text) =>
 );
 await replaceInFile("sites/demo-lender/index.html", (text) =>
   text
-    .replace(/href="https?:\/\/[^"]+"([^>]*>MoMo Proof<\/a>)/, `href="${momoOrigin}/"$1`)
+    .replace(/href="https?:\/\/[^"]+"([^>]*>MoMo Proof<\/a>)/g, `href="${momoOrigin}/"$1`)
     .replace(
       /href="https?:\/\/[^"]+"([^>]*>Open MoMo Proof to approve summary<\/a>)/,
       `href="${momoOrigin}/"$1`,

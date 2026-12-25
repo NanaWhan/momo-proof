@@ -28,6 +28,7 @@ const SITE_LIBS = [
       "lender.js",
       "negotiation.js",
       "resend.js",
+      "sample-run.js",
     ],
   },
   {

@@ -44,7 +44,10 @@ Core pure-TypeScript domain library (`src/`, zero runtime dependencies):
 - `src/consent.ts`: `buildSharedSummary` and `validateSharedSummary` allowlist (strictly 10 aggregate fields + `unverifiedSelfReported: true`; rejects raw or extra keys).
 - `src/lender.ts`: deterministic published `LENDER_RULE_TABLE` (Tiers A, B, C), integer-pesewa pricing, and explicit decline reasons.
 - `src/negotiation.ts`: borrower weekly-limit evaluator, `checkOfferAgainstRules` (re-prices any offer from the rate card before MoMo Proof shows or accepts it), bounded lender counter-offer evaluator (3-round cap), and `DEMO_OFFER_ONLY` offer letter builder.
+- `src/sample-run.ts`: the sample run for visitors with no AI key. It answers the assistant's model calls inside the page from a fixed script, marked as a mock model. The website tools, the permission card, Demo Lender's quotes and the accept dialog are the real ones.
 - `src/resend.ts`: if the AI provider sends no answer for 20 seconds, both sites send that same AI call once more, use whichever answers first and cancel the other. An error in the first 20 seconds is shown at once and not resent. After that, an error waits for the other call. A model at a localhost address is never sent a second copy. A resent call can use your key twice.
+
+Statement PDFs are read by a copy of [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0) in `sites/momo-proof/vendor/pdfjs/`. It is loaded only when you pick a PDF, and it runs in its own worker (`pdf-worker.js`), never on the page. That worker's security policy lets it load this site's own files and blocks every other connection, and a worker can't read the page's saved AI key. A page with no readable text, or a row whose date can't be read, is shown under Unread lines and counted, never dropped quietly. The reader is tested on invented statements in the MTN layout, including one with 430 rows. No real statement is in this repo.
 
 Each site ships an unchanged copy of the Open Agentic Web browser runtime (`runtime/`), zero third-party CDN scripts, and `peer_policy.mode: "closed"` with exact `allowed_peers`.
 
@@ -55,7 +58,7 @@ Each site ships an unchanged copy of the Open Agentic Web browser runtime (`runt
 
 ## Quick start (local two-origin run)
 
-1. Install dev dependencies (TypeScript only):
+1. Install dev dependencies (TypeScript, and pdf.js for the copy the build puts in the site):
 
    ```bash
    npm install
@@ -81,7 +84,8 @@ Each site ships an unchanged copy of the Open Agentic Web browser runtime (`runt
 
 4. Open `http://127.0.0.1:8080/` (MoMo Proof) and `http://localhost:8081/` (Demo Lender).
 5. On MoMo Proof, click **Load sample data** (no personal data needed), confirm zero outgoing network requests in DevTools, check the 10 numbers under **What the lender can see** (marked "Not shared yet"), then click **Approve and share**.
-6. Add your BYOK key under **AI model settings** and ask the assistant to request an offer from Demo Lender (Fictional) or apply from Demo Lender's page.
+6. No AI key? Under **Assistant**, click **Try it without a key** and use the three steps in order. The replies are scripted, everything else runs for real.
+7. With a key: add your BYOK key under **AI model settings** and ask the assistant to request an offer from Demo Lender (Fictional) or apply from Demo Lender's page.
 
 ## Deploying to two public HTTPS origins
 
@@ -107,7 +111,7 @@ Before hosting on two public HTTPS origins (for example, GitHub Pages and Vercel
 | Script | What it runs |
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` across `src/` and `test/` |
-| `npm test` | `node --test` (114 tests across 20 suites) |
+| `npm test` | `node --test` (146 tests) |
 | `npm run build:sites` | Compiles `src/*.ts` to browser ESM `lib/` and runs upstream `build_network.mjs` on both sites |
 | `npm run check:sites` | Runs upstream `build_network.mjs --check` on both sites (fails if any generated file drifts) |
 

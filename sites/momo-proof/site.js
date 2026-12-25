@@ -1,9 +1,13 @@
 import { resendSlowAnswers } from "./lib/resend.js";
+import { SAMPLE_ROUTER, SAMPLE_STEPS, answerSampleCalls } from "./lib/sample-run.js";
 import { DEMO_LENDER_URL, proofStore } from "./state.js";
 
 export class AssistantMount {
   static GREETING =
     "I can't see your statement. Once you press Approve and share, I can read those 10 numbers, explain them, ask Demo Lender (Fictional) for a quote and check the weekly payment against your limit.";
+
+  static SAMPLE_GREETING =
+    "This is the sample run. My replies are scripted, but everything I do on this page is real. First press Approve and share, then choose the steps in order.";
 
   static DIALOGS = {
     accept_offer: {
@@ -38,9 +42,11 @@ export class AssistantMount {
       AssistantMount.recordLenderAnswers(booted.engine);
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
-        ? "Add your AI key below to chat"
+        ? "Try the sample run, or add your AI key"
         : "Ready";
-      if (!needsKey) {
+      if (needsKey) {
+        AssistantMount.offerSample(booted.engine);
+      } else {
         AssistantMount.greet();
       }
       return booted.engine;
@@ -89,6 +95,62 @@ export class AssistantMount {
       !engine.publisherFundedLLM &&
       (!engine.byokKey || engine.byokKey === "demo")
     );
+  }
+
+  static offerSample(engine) {
+    const panel = document.querySelector("#sample-run");
+    const start = document.querySelector("#sample-start");
+    if (!panel || !start) return;
+    panel.hidden = false;
+    start.onclick = () => AssistantMount.startSample(engine);
+  }
+
+  static useSampleModel(engine) {
+    globalThis.fetch = answerSampleCalls(globalThis.fetch);
+    const Client = engine.top.llm.constructor;
+    const router = { baseUrl: SAMPLE_ROUTER, mock: true, publisherFunded: false };
+    engine.userRouter = router;
+    engine.top.llm = new Client({ ...router, apiKey: "", trace: engine.trace });
+    engine.mockLLM = true;
+  }
+
+  static startSample(engine) {
+    AssistantMount.useSampleModel(engine);
+    const state = proofStore.getAssistantView();
+    if (!state.hasLoadedData && !state.approved) {
+      document.querySelector("#load-demo").click();
+    }
+    const settings = document.querySelector("#agent-app .ns-settings");
+    if (settings) settings.open = false;
+    const badge = document.querySelector("#agent-app .ns-llmbadge");
+    if (badge) {
+      badge.className = "ns-llmbadge mock";
+      badge.textContent = "Sample run, no AI model";
+    }
+    document.querySelector("#assistant-status").textContent = "Sample run, scripted replies";
+    const first = document.querySelector("#ns-msgs .ns-msg.bot");
+    if (first) first.textContent = AssistantMount.SAMPLE_GREETING;
+    const steps = document.querySelector("#sample-steps");
+    steps.replaceChildren(
+      ...SAMPLE_STEPS.map((step) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "btn-secondary";
+        button.textContent = step.label;
+        button.onclick = () => AssistantMount.sendSample(step.request);
+        return button;
+      }),
+    );
+    steps.hidden = false;
+    document.querySelector("#agent-app .ns-inputbar").before(steps);
+    document.querySelector("#sample-start").hidden = true;
+    steps.firstElementChild.focus();
+  }
+
+  static sendSample(request) {
+    if (document.querySelector("#agent-app .ns-inputbar")?.dataset.turnActive === "true") return;
+    document.querySelector("#ns-input").value = request;
+    document.querySelector("#ns-send").click();
   }
 
   static greet() {

@@ -1114,6 +1114,44 @@ button:disabled {
   text-align: right;
 }
 
+.sample-run {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--sunken);
+}
+
+.sample-run[hidden],
+.sample-run [hidden] {
+  display: none;
+}
+
+.sample-run p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+
+.sample-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+#agent-app .sample-steps {
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+#agent-app .ns-msg a,
+#agent-app .ns-consent-done {
+  color: var(--accent);
+}
+
 /* Agent runtime UI */
 
 #agent-app.ns-composed-app {

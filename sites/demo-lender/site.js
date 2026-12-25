@@ -38,7 +38,10 @@ export class AssistantMount {
       status.textContent = needsKey
         ? "Add your AI key below to chat"
         : "Ready";
-      if (!needsKey) {
+      if (needsKey) {
+        const hint = document.querySelector("#sample-hint");
+        if (hint) hint.hidden = false;
+      } else {
         AssistantMount.greet();
       }
       return booted.engine;
