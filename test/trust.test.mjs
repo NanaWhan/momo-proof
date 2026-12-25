@@ -596,7 +596,10 @@ describe("What the lender can see", () => {
     assert.match(get("#consent-fields").textContent, /Average money in a monthGHS 2,833\.33/);
     assert.match(get("#consent-preview").textContent, /"averageMonthlyInflow": 2833\.33/);
     assert.equal(get("#consent-badge").textContent, "Not shared yet");
-    assert.match(get("#consent-edge").textContent, /Not shared yet/);
+    assert.match(
+      get("#consent-edge").textContent,
+      /^Not shared yet\. If you approve.*Demo Lender.*AI provider.*weekly limit/,
+    );
     assert.equal(get("#consent-slip").dataset.state, "ready");
     assert.equal(get("#approve-summary").disabled, false);
 
@@ -610,7 +613,10 @@ describe("What the lender can see", () => {
     proofStore.revokeApprovedSummary();
     get = renderPage();
     assert.equal(get("#consent-badge").textContent, "Revoked");
-    assert.match(get("#consent-edge").textContent, /already sent can't be taken back/);
+    assert.match(
+      get("#consent-edge").textContent,
+      /already sent can't be taken back\. If you approve again.*Demo Lender.*AI provider.*weekly limit/,
+    );
     assert.equal(get("#consent-slip").dataset.state, "ready");
 
     loadSample(proofStore);

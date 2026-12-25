@@ -539,8 +539,8 @@ export class MoMoProofPage {
       if (edge) {
         edge.textContent = state.hasLoadedData
           ? local.wasRevoked
-            ? "Not shared now. Anything already sent can't be taken back."
-            : "Not shared yet. Only you can see these until you approve."
+            ? "Not shared now. Anything already sent can't be taken back. If you approve again, Demo Lender can read these, and the assistant's AI provider gets them too, with your weekly limit."
+            : "Not shared yet. If you approve, Demo Lender can read these, and the assistant's AI provider gets them too, with your weekly limit."
           : "These 10 numbers leave this browser only after you approve.";
       }
     }
