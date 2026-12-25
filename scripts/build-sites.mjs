@@ -36,6 +36,12 @@ const SITE_LIBS = [
   },
 ];
 
+const PDF_LIBRARY = [
+  "legacy/build/pdf.min.mjs",
+  "legacy/build/pdf.worker.min.mjs",
+  "LICENSE",
+];
+
 const SITE_NETWORKS = [
   { site: "momo-proof", network: "momo_proof" },
   { site: "demo-lender", network: "demo_lender" },
@@ -58,6 +64,11 @@ function runOrExit(command, args, cwd) {
 if (!checkOnly) {
   const tscBin = path.join(appDir, "node_modules", "typescript", "bin", "tsc");
   runOrExit(process.execPath, [tscBin, "-p", "tsconfig.browser.json"], appDir);
+  const pdfTarget = path.join(appDir, "sites", "momo-proof", "vendor", "pdfjs");
+  await mkdir(pdfTarget, { recursive: true });
+  for (const file of PDF_LIBRARY) {
+    await cp(path.join(appDir, "node_modules", "pdfjs-dist", file), path.join(pdfTarget, path.basename(file)));
+  }
   const buildLibDir = path.join(appDir, ".build-lib");
   try {
     for (const entry of SITE_LIBS) {

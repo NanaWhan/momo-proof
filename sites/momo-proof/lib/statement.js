@@ -16,7 +16,11 @@ const ROW_START_RE = /^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})\s+(\d{2}):(\d{2})(?:\
 const ROW_TAIL_RE = /\s+([+-])(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\s+(\d{11})\s+GHS\s*(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\s+GHS\s*(\d{1,3}(?:,\d{3})*\.\d{2}|\d+\.\d{2})\s+GHS\s*(-?\d{1,3}(?:,\d{3})*\.\d{2}|-?\d+\.\d{2})(?:\s+(.*))?$/;
 const PAGE_FOOTER_RE = /^Page\s+\d+\s+of\s+\d+\b/i;
 const DISCLAIMER_START_RE = /^(?:Disclaimer\b|This statement is\b|Please note\b|NOTE:|MTN MobileMoney Limited accepts\b)/i;
-const TABLE_HEADER_RE = /^Date\s*&\s*Time\b.*\bPayment\s+Type\b/i;
+const TABLE_HEADER_RE = /^Date\s*&\s*Time\b/i;
+const WRAPPED_DATE_RE = /^[ \t]*(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\s+(\d{2}):\s*(\d{2})(?=\s|$)/gim;
+const HEADER_WORDS_RE = /^(?:(?:Date|&|Time|Payment|Type|To|\/|From|Account|Name|Amount|Transaction|ID|Fees?|Tax|Balance|Reference)\s*)+$/i;
+const ROW_NUMBERS_RE = /(?:^|\s)[+-]\d[\d,]*\.\d{2}\s+\d{11}(?=\s|$)/;
+const UNREADABLE_PAGE_RE = /^\[PDF page \d+ has no readable text\]$/;
 const STATEMENT_HEADER_RE = /^(?:MTN\s+MobileMoney\b|Account\s+Statement\b|Account\s+Holder\s*:|Wallet\s+Number\s*:|KYC\s+Profile\s*:|Date\s+Range\s*:|Duration\s*:|Available\s+Balance\s*:)/i;
 const SPACED_PHONE_PREFIX_RE = /^\+\d[\d\s]{7,20}\d(?=\s|$)/;
 function parseMoney(raw, allowNegative) {
@@ -180,6 +184,9 @@ function parseRowBlock(lines) {
     const tax = parseMoney(tailMatch[5], false);
     const balanceAfter = parseMoney(tailMatch[6], true);
     const rawReference = (tailMatch[7] ?? "").trim();
+    if (ROW_NUMBERS_RE.test(rawReference)) {
+        return { ok: false, reason: "Two statement rows ran together: the date between them could not be read" };
+    }
     const reference = rawReference === "-" ? "" : rawReference;
     if (amount === null || amount <= 0) {
         return { ok: false, reason: "Invalid amount in statement row" };
@@ -210,11 +217,15 @@ function parseRowBlock(lines) {
     };
 }
 export function parseStatement(text) {
-    const rawLines = text.replace(/\r\n?/g, "\n").split("\n");
+    const rawLines = text
+        .replace(/\r\n?/g, "\n")
+        .replace(WRAPPED_DATE_RE, "$1 $2 $3 $4:$5")
+        .split("\n");
     const transactions = [];
     const unread = [];
     let currentRowLines = null;
     let skippingFooter = false;
+    let inTableHeader = false;
     let seenAnyRow = false;
     const flushCurrentRow = () => {
         if (currentRowLines === null) {
@@ -237,6 +248,7 @@ export function parseStatement(text) {
         if (ROW_START_RE.test(trimmed)) {
             flushCurrentRow();
             skippingFooter = false;
+            inTableHeader = false;
             seenAnyRow = true;
             currentRowLines = [trimmed];
             continue;
@@ -252,9 +264,26 @@ export function parseStatement(text) {
         if (TABLE_HEADER_RE.test(trimmed)) {
             flushCurrentRow();
             skippingFooter = false;
+            inTableHeader = true;
+            if (!seenAnyRow) {
+                const kept = unread.filter((line) => ROW_NUMBERS_RE.test(line.raw) || UNREADABLE_PAGE_RE.test(line.raw));
+                unread.splice(0, unread.length, ...kept);
+            }
+            continue;
+        }
+        if (inTableHeader && HEADER_WORDS_RE.test(trimmed)) {
+            continue;
+        }
+        inTableHeader = false;
+        if (UNREADABLE_PAGE_RE.test(trimmed)) {
+            flushCurrentRow();
+            unread.push({ raw: trimmed, reason: "This page has no readable text. It may be a scan or a blank page" });
             continue;
         }
         if (skippingFooter) {
+            if (ROW_NUMBERS_RE.test(trimmed)) {
+                unread.push({ raw: trimmed, reason: "Statement row without a readable date" });
+            }
             continue;
         }
         if (!seenAnyRow) {

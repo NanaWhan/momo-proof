@@ -3,10 +3,8 @@ import * as assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { deflateSync } from "node:zlib";
 
 import { DEMO_PERIOD, DEMO_SMS_TEXT, DEMO_STATEMENT_TEXT } from "../sites/momo-proof/demo-sample.js";
-import { extractTextFromPdfBuffer } from "../sites/momo-proof/pdf-reader.js";
 import { createProofStore, proofStore } from "../sites/momo-proof/state.js";
 import { AssistantMount as MomoAssistant } from "../sites/momo-proof/site.js";
 import { lenderStore } from "../sites/demo-lender/state.js";
@@ -14,47 +12,7 @@ import { AssistantMount as LenderAssistant } from "../sites/demo-lender/site.js"
 
 const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-function buildSyntheticPdf(streamBody, compress) {
-  const rawBytes = Buffer.from(streamBody, "latin1");
-  const payload = compress ? deflateSync(rawBytes) : rawBytes;
-  const header = Buffer.from(
-    `%PDF-1.4\n1 0 obj\n<< /Length ${payload.length}${compress ? " /Filter /FlateDecode" : ""} >>\nstream\n`,
-    "latin1",
-  );
-  const footer = Buffer.from("\nendstream\nendobj\n%%EOF\n", "latin1");
-  return Buffer.concat([header, payload, footer]);
-}
-
-describe("UI helpers, local PDF reader and confirmation dialogs", () => {
-  it("extracts text from both uncompressed and FlateDecode PDF streams locally and rejects non-PDFs", async () => {
-    const content = "BT (3 Nov 2026 10:12 MOMO USER) Tj [(+150.00) ( 90000000101)] TJ ET";
-    const plainPdf = buildSyntheticPdf(content, false);
-    const plainText = await extractTextFromPdfBuffer(
-      plainPdf.buffer.slice(plainPdf.byteOffset, plainPdf.byteOffset + plainPdf.byteLength),
-    );
-    assert.match(plainText, /3 Nov 2026 10:12 MOMO USER/);
-    assert.match(plainText, /\+150\.00 90000000101/);
-
-    const flatePdf = buildSyntheticPdf(content, true);
-    const flateText = await extractTextFromPdfBuffer(
-      flatePdf.buffer.slice(flatePdf.byteOffset, flatePdf.byteOffset + flatePdf.byteLength),
-    );
-    assert.equal(flateText, plainText);
-
-    await assert.rejects(
-      () => extractTextFromPdfBuffer(new TextEncoder().encode("not a pdf").buffer),
-      /does not look like a PDF/,
-    );
-    const emptyPdf = buildSyntheticPdf("BT ET", false);
-    await assert.rejects(
-      () =>
-        extractTextFromPdfBuffer(
-          emptyPdf.buffer.slice(emptyPdf.byteOffset, emptyPdf.byteOffset + emptyPdf.byteLength),
-        ),
-      /No readable text was found/,
-    );
-  });
-
+describe("UI helpers and confirmation dialogs", () => {
   it("parses the built-in synthetic Ghana MoMo sample cleanly with Boost merged", () => {
     const store = createProofStore();
     const state = store.loadSources({
