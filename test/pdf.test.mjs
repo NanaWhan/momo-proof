@@ -61,6 +61,29 @@ describe("statement PDFs made by ordinary software", () => {
     assert.ok(afterFooter.unread.some((line) => line.raw.includes("1,450.00")));
   });
 
+  it("reads the layout MTN prints: account details first, a split table header and PAYMENT rows", () => {
+    const text = [
+      "Account details", "Account holder: ", "AMA", "TESTER", "Mobile number: +233 200000000", "Address: ", "SAMPLE TOWN",
+      "Statement Details", "From date: 1 Aug 2026", "To date: 31 Aug 2026", "Duration: 1 month",
+      "Transaction details Available balance: GHS 900.00",
+      "Date &", "Time ", "Payment", "Type ", "To/From ", "Account", "Name ", "Amount ", "Transaction", "ID ", "Fees Tax Balance Reference",
+      "4 Aug 2026", "09:15 ", "PAYMENT 233200000001", "SAMPLE", "FOODS", "LIMITED", "+1000.00 40000000001 GHS0.00 GHS0.00 GHS1000.00 -",
+      "5 Aug 2026 10:20 PAYMENT 233200000002", "SAMPLE SHOP ", "-60.00 ", "40000000002 ", "GHS", "0.00", "GHS", "0.00", "GHS", "940.00 ", "stock",
+      "6 Aug 2026", "11:05", "MOMO", "USER ", "233200000003", "KOFI", "SAMPLE", "-40.00 40000000003 GHS0.00 GHS0.00 GHS900.00 -",
+      "Page 1 of 1", "Disclaimer", "Some small print.",
+    ].join("\n");
+    const { transactions, unread } = parseStatement(text);
+    assert.deepEqual(unread, []);
+    assert.deepEqual(
+      transactions.map(({ kind, direction, amount, counterparty, reference }) => [kind, direction, amount, counterparty, reference]),
+      [
+        ["receive", "in", 1000, "SAMPLE FOODS LIMITED", ""],
+        ["merchant", "out", 60, "SAMPLE SHOP", "stock"],
+        ["send", "out", 40, "KOFI SAMPLE", ""],
+      ],
+    );
+  });
+
   it("says why a PDF cannot be read", async () => {
     await assert.rejects(() => read("statement-locked.pdf"), /locked with a password/);
     await assert.rejects(() => read("no-text.pdf"), /No readable text was found/);

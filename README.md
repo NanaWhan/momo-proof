@@ -111,7 +111,7 @@ Before hosting on two public HTTPS origins (for example, GitHub Pages and Vercel
 | Script | What it runs |
 | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` across `src/` and `test/` |
-| `npm test` | `node --test` (146 tests) |
+| `npm test` | `node --test` (147 tests) |
 | `npm run build:sites` | Compiles `src/*.ts` to browser ESM `lib/` and runs upstream `build_network.mjs` on both sites |
 | `npm run check:sites` | Runs upstream `build_network.mjs --check` on both sites (fails if any generated file drifts) |
 

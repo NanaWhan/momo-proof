@@ -31,6 +31,8 @@ const TABLE_HEADER_RE = /^Date\s*&\s*Time\b/i;
 const WRAPPED_DATE_RE =
   /^[ \t]*(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{4})\s+(\d{2}):\s*(\d{2})(?=\s|$)/gim;
 
+const SPLIT_TABLE_HEADER_RE = /^[ \t]*Date\s*&\s*Time\b/gim;
+
 const HEADER_WORDS_RE =
   /^(?:(?:Date|&|Time|Payment|Type|To|\/|From|Account|Name|Amount|Transaction|ID|Fees?|Tax|Balance|Reference)\s*)+$/i;
 
@@ -41,7 +43,7 @@ const UNREADABLE_PAGE_RE = /^\[PDF page \d+ has no readable text\]$/;
 const STATEMENT_HEADER_RE =
   /^(?:MTN\s+MobileMoney\b|Account\s+Statement\b|Account\s+Holder\s*:|Wallet\s+Number\s*:|KYC\s+Profile\s*:|Date\s+Range\s*:|Duration\s*:|Available\s+Balance\s*:)/i;
 
-const SPACED_PHONE_PREFIX_RE = /^\+\d[\d\s]{7,20}\d(?=\s|$)/;
+const SPACED_PHONE_PREFIX_RE = /^\+?\d[\d\s]{7,20}\d(?=\s|$)/;
 
 function parseMoney(raw: string, allowNegative: boolean): number | null {
   const cleaned = raw.replace(/,/g, "");
@@ -189,6 +191,15 @@ function parsePaymentHeader(
     };
   }
 
+  const paymentMatch = /^PAYMENT(?:\s+(.*))?$/i.exec(collapsed);
+  if (paymentMatch !== null) {
+    return {
+      ok: true,
+      kind: direction === "in" ? "receive" : "merchant",
+      counterparty: stripLeadingPhone(paymentMatch[1] ?? ""),
+    };
+  }
+
   const debitMatch = /^DEBIT(?:\s+(.*))?$/i.exec(collapsed);
   if (debitMatch !== null) {
     const counterparty = stripLeadingPhone(debitMatch[1] ?? "");
@@ -294,6 +305,7 @@ export function parseStatement(text: string): ParseResult {
   const rawLines = text
     .replace(/\r\n?/g, "\n")
     .replace(WRAPPED_DATE_RE, "$1 $2 $3 $4:$5")
+    .replace(SPLIT_TABLE_HEADER_RE, "Date & Time")
     .split("\n");
   const transactions: Transaction[] = [];
   const unread: Unread[] = [];
